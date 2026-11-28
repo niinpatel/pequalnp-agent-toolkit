@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# lease.sh [pnp.sh next options]: take one step from the desk (serialised), build the project modules it
+# imports, list it for the beat loop, and print the gap id on the last line (or NONE).
+#   options are tools/pnp.sh next's: --level, --kind, --another, --hard, --proof-of <id>, --unit <id>.
+#   Before a fresh lease with no other lease in active.txt, it brings the clone up to upstream main
+#   (tools/refresh-clone.sh), so the step's imports, the desk client and the checker are current; if that
+#   fails it leases nothing (set LEASE_NO_REFRESH=1 to skip the refresh on purpose).
+#   PNP_MODEL (the model doing the work, self-reported to the desk) defaults to claude-opus-5-5.
+# Exit 0: leased (id on the last line). Exit 1: nothing leased (last line NONE).
+# Exit 3: leased, but building its imports failed: the id is still on the last line, so the caller can release
+#   it (does_not_elaborate only if the statement itself fails against upstream main; else other).
+# With --proof-of (a proof that localcheck.sh already accepted, which built everything it needs) there is no
+# refresh and no imports build.
+set -uo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/../automation/tools/pnp_config.sh"
+P=$PNP_RUN; CLONE=$PNP_CLONE; HERE="$(cd "$(dirname "$0")" && pwd)"
+export XDG_CACHE_HOME=$PNP_CACHE PNP_MODEL="${PNP_MODEL:-claude-opus-5-5}"
+proof=0; for a in "$@"; do [ "$a" = --proof-of ] && proof=1; done
+if [ "$proof" = 0 ] && [ -z "${LEASE_NO_REFRESH:-}" ]; then
+  if grep -qE '^L-[a-z]+-[0-9]+$' "$P/active.txt" 2>/dev/null; then
+    echo "note: other leases are active, so the clone was not refreshed (run $HERE/refresh-clone.sh between steps)"
+  else
+    "$HERE/refresh-clone.sh" || { echo "the clone could not be brought up to upstream main; nothing leased"; echo NONE; exit 1; }
+  fi
+fi
+exec 9>"$P/desk.lock"; flock 9
+cd "$CLONE"
+out="$(tools/pnp.sh next "$@" 2>&1)"; rc=$?
+echo "$out" | cut -c1-4000
+[ $rc -eq 120 ] && echo "STOPPED: the project posted a stop notice (STOP on upstream main); stop all work and tell the owner"
+id="$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); g=d.get("gap") or {}; print(g.get("id") or "")' .pnp/.last.json 2>/dev/null)"
+if [ $rc -ne 0 ] || [ -z "$id" ] || [ ! -f ".pnp/$id.json" ]; then echo NONE; exit 1; fi
+echo "$id" >> "$P/active.txt"
+echo "$(date -u +%FT%TZ) LEASE $id $*" >> "$P/actions.log"
+# Build the project modules the step may import (serialised with every other build here).
+mods="$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(" ".join(m for m in d["gap"].get("imports") or [] if m.startswith("PEqualNP")))' ".pnp/$id.json")"
+if [ "$proof" = 0 ] && [ -n "$mods" ]; then
+  exec 8>"$P/build.lock"; flock 8
+  if ! (cd lean && lake build $mods > "$P/logs/build-imports-$id.log" 2>&1); then
+    echo "IMPORTS BUILD FAILED for $id ($mods); see $P/logs/build-imports-$id.log:"
+    grep -E '^error' "$P/logs/build-imports-$id.log" | head -5
+    echo "$(date -u +%FT%TZ) IMPORTS-FAILED $id" >> "$P/actions.log"
+    echo "$id"; exit 3
+  fi
+fi
+echo "$id"

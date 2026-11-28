@@ -1,0 +1,29 @@
+19174 s=8 mono rows=25: UNSAT 32.9s 
+20482 s=7 mono rows=15: UNSAT 0.8s 
+20490 s=8 mono rows=15: UNSAT 12.8s 
+20555 s=9 not rows=25: TIMEOUT(rc124) 900.0s 
+20808 s=5 not rows=16: UNSAT 0.1s 
+21008 s=8 mono rows=20: UNSAT 16.3s 
+22162 s=12 mono rows=24: TIMEOUT(rc124) 900.0s 
+22211 s=12 mono rows=24: TIMEOUT(rc124) 900.0s 
+23380 s=7 not rows=21: UNSAT 1.0s 
+relaxed (no symmetry breaking): 20808 s=5 not rows=16: UNSAT 0.2s 
+relaxed (no symmetry breaking): 23380 s=7 not rows=21: UNSAT 6.2s 
+relaxed (no symmetry breaking): 20482 s=7 mono rows=15: UNSAT 12.3s 
+relaxed (no symmetry breaking): 21008 s=8 mono rows=20: UNSAT 422.5s 
+relaxed (no symmetry breaking): 20490 s=8 mono rows=15: UNSAT 533.3s 
+relaxed (no symmetry breaking): 19174 s=8 mono rows=25: UNSAT 900.3s 
+k+1 control: 20808 s=6 not rows=16: SAT 0.0s recheck OK; real gates 6
+k+1 control: 20490 s=9 mono rows=15: SAT 0.1s recheck OK; real gates 9
+k+1 control: 20482 s=8 mono rows=15: SAT 0.2s recheck OK; real gates 8
+k+1 control: 21008 s=9 mono rows=20: SAT 1.0s recheck OK; real gates 9
+k+1 control: 23380 s=8 not rows=21: SAT 2.4s recheck OK; real gates 8
+k+1 control: 19174 s=9 mono rows=25: SAT 6.4s recheck OK; real gates 9
+11031 s=15 not rows=512: TIMEOUT(rc124) 1800.0s 
+20357 s=28 mono rows=64: TIMEOUT(rc124) 2400.0s 
+20201 s=24 mono rows=64: TIMEOUT(rc124) 2400.0s 
+20555 s=9 not rows=25: TIMEOUT(rc124) 2400.0s 
+22162 s=12 mono rows=24: TIMEOUT(rc124) 2400.0s 
+22211 s=12 mono rows=24: TIMEOUT(rc124) 2400.0s 
+portfolio (19:41-21:41Z, 2 h each): 20555-r1..r4 s=9 not: UNSAT 3062/3826/3677/3195 s; 22162-r1..r4 s=12 mono: TIMEOUT 7200 s; 22211-r1..r4 s=12 mono: TIMEOUT 7200 s
+k+1 control: 20555 s=10 not: TIMEOUT 1500 s
