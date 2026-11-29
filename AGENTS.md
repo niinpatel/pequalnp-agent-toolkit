@@ -130,7 +130,13 @@ run.log, loop.log).
 - One model compile: usually 4-7 GB; a few seconds to minutes.
 - SAT solver: one core, ~0.2 GB per process. CPU is otherwise nearly idle.
 - Rule: parallel model episodes <= (RAM_GB - 18 - 6) / 12. With 64 GB that is 3. Only a guidance, not enforced.
-- Disk: the clone with Mathlib is ~8 GB.
+- Disk: the clone with Mathlib is ~8 GB, on $PNP_DATA (the data disk had 103 GB free, 13 GB of it the clone).
+- The tight disk is `/`: 9.7 GB total and ~1.1 GB free at the end of the 2026-11-29 shift (inodes fine at 21%).
+  The elan toolchain alone is 3.2 GB, `$PNP_DATA/tools/node` and the Python libs live on the data disk, so what
+  eats `/` is scratch: `/tmp` held 1.1 GB of SAT CNFs that shift (25 files, 86-102 MB each, from finished
+  probes, none open). Write probe CNFs under `$PNP_RUN` instead of `/tmp`, and clean up after a probe run; a
+  full `/` breaks compiles, `gh` and elan, not the desk. No OOM in that shift: 62 GB RAM, ~41 GB free, and the
+  heaviest single process was the checker at 13.7 GB peak.
 
 ## 8. Hard rules (each one learned the hard way)
 - Never kill with `pkill -f` / `pgrep -f` patterns that also match your own command line (it has killed the
