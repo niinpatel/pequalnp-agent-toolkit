@@ -56,26 +56,28 @@ no script assumes a particular host, user or disk layout.
 ## 4. Tools and their contracts (tools/ in this repo; call them by full path from anywhere: each cds into the clone)
 | Script | Does | Notes |
 |---|---|---|
-| lease.sh [pnp.sh next options] | refreshes the clone (refresh-clone.sh) when active.txt is empty, takes a step from the desk, builds the project modules it imports, adds it to active.txt; prints the step id on the last line (or NONE) | options: --level, --kind, --another, --hard, --unit <id>, --proof-of <id> (no refresh, no imports build); PNP_MODEL defaults to claude-opus-5-5; exit 1 = nothing leased, exit 3 = leased but its imports failed to build (id still printed: release it); serialised by desk.lock; writes .pnp/<id>.json and the skeleton file |
+| lease.sh [pnp.sh next options] | refreshes the clone (refresh-clone.sh) when active.txt is empty, takes a step from the desk, builds the project modules it imports, adds it to active.txt; prints the step id on the last line (or NONE); warns when active.txt still lists a lease that nothing is renewing | options: --level, --kind, --another, --hard, --unit <id>, --proof-of <id> (no refresh, no imports build); PNP_MODEL defaults to claude-opus-5-5; exit 1 = nothing leased, exit 3 = leased but its imports failed to build (id still printed: release it); serialised by desk.lock; writes .pnp/<id>.json and the skeleton file |
 | refresh-clone.sh | fast-forwards the clone to upstream main (desk client, checker, Defs, Library, merged proofs), moves untracked step files to $PNP_RUN/clone-untracked/<stamp>/ (except held ones, and accepted-but-unsent ones not yet upstream), builds PEqualNP.Defs + checklemma | refuses if the toolchain or Mathlib pin changed upstream (then: ff by hand + tools/pnp.sh setup), if a tracked file is modified, or if a held step's file is now upstream; takes desk, submit and build locks |
 | deskpoll.sh END_UTC [interval_s] [lease.sh options] | asks the desk for a unit every interval (default 30 min) via lease.sh until END_UTC; on a lease starts beatloop.sh and exits 0 | zero tokens; exit 2 = project STOP notice, 4 = two refresh failures, 1 = end time; stop: kill its pid or touch $PNP_RUN/deskpoll.STOP; log logs/deskpoll.log |
 | checker-selftest.sh | offline smoke test of the checker: a merged proof renamed must be ACCEPTED, the same file against a changed statement REJECTED | no desk, no spend; ~2 min; prints SELFTEST OK |
 | localcheck.sh <id> [file] | the project's own guard (gap, imports, closure; each must end with GUARD OK) + checker, as upstream's authoritative.yml calls them; prints ACCEPTED or REJECTED with the reason, wall time, peak memory and the real check's time limit | records the file's sha256 in ok/<id>; serialised by build.lock; only as current as the clone (refresh-clone.sh) |
 | submit.sh <id> [--dry-run] | sends exactly the bytes localcheck accepted as a PR (throwaway worktree off upstream/main, one commit, push, PR, release) | refuses if the sha256 differs, the step is closed, the file is already upstream, or upstream main holds a STOP notice (exit 120) |
-| release.sh <id> <reason> | gives the step back | reasons: hypothesis_too_weak, missing_lemma, statement_seems_false, does_not_elaborate, exhausted, out_of_time, other, reduced |
-| beatloop.sh [hours] | every 4 min renews every lease in active.txt; writes state/<id>; on a refusal writes stop/<id>; on the project's STOP notice writes stop/<id> and $PNP_RUN/STOPPED | a lease dies 20 min after its last renewal (6 h at most) |
+| release.sh <id> <reason> | gives the step back; drops the id from active.txt only when the desk confirms it | reasons: hypothesis_too_weak, missing_lemma, statement_seems_false, does_not_elaborate, exhausted, out_of_time, other, reduced; exit 0 = the lease is gone, exit 1 = it is still ours and the line was kept, 2 = bad input. A refusal or an unreadable answer (Cloudflare 1101, 5xx, timeout) is settled by one GET /desk/step: still leased keeps the line, any other state means it landed |
+| beatloop.sh [hours\|END_UTC] | every 4 min renews every lease in active.txt; writes state/<id>; on a refusal writes stop/<id>; on the project's STOP notice writes stop/<id> and $PNP_RUN/STOPPED | a lease dies 20 min after its last renewal, so on every exit (cap or signal) it writes beatloop.stopped (time, why, the ids still listed) and lease.sh warns; prefer END_UTC (the shift's end) to an hour count |
 | timed.py <cmd...> | runs a command, prints wall time and peak RSS | |
 | automation/tools/deskget.sh <id> | one GET /desk/step, at most one per 2.2 s across callers | prints: state reason since prs |
 | clone: tools/pnp.sh | the project's own client (setup, next, beat, check, submit) | lease.sh wraps `pnp.sh next` |
 
 Runtime state in $PNP_RUN: active.txt (leases to renew), stop/<id> (stop work at once), state/<id>,
-ok/<id>, actions.log (LEASE/SUBMIT/RELEASE/STATE), beat.log. Locks (all flock, released automatically when a process
+ok/<id>, actions.log (LEASE/SUBMIT/RELEASE/RELEASE-FAILED/LAPSE/STATE), beat.log, beatloop.stopped (set when the last
+renewal loop ended). Locks (all flock, released automatically when a process
 dies; leftover lock files are harmless): desk.lock, build.lock, submit.lock, scratch/t2/send.lock, scratch/t2/desk.lock.
 
 ## 5. One step, end to end
 0. Make sure lease renewal runs (a lease dies 20 min after its last renewal):
    `ps -eo pid,args | grep -E '^ *[0-9]+ bash [^ ]*beatloop.sh'` or start it:
-   `nohup setsid $PNP_TOOLS/beatloop.sh 6 > /dev/null 2>&1 < /dev/null &` (hours as the argument).
+   `nohup setsid $PNP_TOOLS/beatloop.sh $SHIFT_END_UTC > /dev/null 2>&1 < /dev/null &` (an hour count such as 6 also
+   works; the end time is the safer argument, and lease.sh warns when nothing is renewing a listed lease).
 1. Operator: `$PNP_TOOLS/lease.sh --level <warmup|solid|hard|open> --kind <prove|refute|search|cut>` (both optional;
    --another for one more step, --proof-of <id> to lease a step you already proved). The last output line is the
    step id or NONE (NONE with "no unit right now; ask again in about N seconds" means the desk hands out nothing:
@@ -212,15 +214,18 @@ directory at $PNP_DATA.
   though it is the only reason that takes a program hash. When the desk refuses it, the honest fallback is
   `missing_lemma` (the missing lemma is the lower bound) - do not retry `exhausted` in a loop.
 - Cloudflare `error code: 1101` (and the occasional 5xx) on a release or a deskget: the action is often applied
-  anyway. Verify with `$PNP_SCRATCH/tools/deskget.sh <id>` (prints state reason since prs) before retrying; a blind
-  retry can double-apply or hit "no such live lease". Seen once around 12:17-12:22Z.
-- `tools/release.sh` deletes the id from `active.txt` even when the desk refused or errored, which leaves a live
-  lease with no renewal (it dies 20 minutes later and the next release fails with "no such live lease"). After any
-  release that did not print a clean success: `grep <id> active.txt`, and if the line is gone while the desk still
-  says `leased`, put the line back (or release again by hand). This happened five times in one shift.
-- `beatloop.sh` stops at the hour cap it was started with (a 6-hour cap did stop mid-shift). A lease dies 20
-  minutes after its last renewal, so check `ps -eo pid,args | grep -E '^ *[0-9]+ bash [^ ]*beatloop.sh'` before a
-  long attempt, not after it fails.
+  anyway (seen around 12:17-12:22Z). `release.sh` now settles that case by itself with one GET /desk/step: still
+  leased = not applied (the line stays), any other state = applied (the line goes). What is left for the operator is
+  reading its last line, which says which of the two happened. A blind retry is still wrong: a release that did land
+  answers "no such live lease" the next time.
+- Until the 2026-11-29 fix, `release.sh` deleted the id from `active.txt` even when the desk refused or errored,
+  which left a live lease with no renewal (it died 20 minutes later and the next release failed with "no such live
+  lease"); five times in one shift. The line now stays and the script exits 1, so nothing that is still leased goes
+  unrenewed.
+- `beatloop.sh` used to stop at its hour cap and leave no trace (a 6-hour cap did stop mid-shift). It now writes
+  `$PNP_RUN/beatloop.stopped` on every exit (the time, why, the ids still listed) and `lease.sh` warns when nothing
+  is renewing a listed lease; an END_UTC argument replaces the guesswork of an hour count. Still check
+  `ps -eo pid,args | grep -E '^ *[0-9]+ bash [^ ]*beatloop.sh'` before a long attempt, not after it fails.
 - The ledger, straight from `$PNP_RUN/actions.log` for 2026-11-29 (the whole day, not one operator's slice): 76
   leases, 69 releases -> 24 `missing_lemma`, 17 `other`, 14 `statement_seems_false`, 8 `exhausted`,
   6 `out_of_time`, and 3 submissions. Every `other` is in the 04:00-05:48Z run; from 06:00Z on, with the honest

@@ -11,7 +11,7 @@ Instructions followed: https://pequalnp.com/join.txt.
   edge detection, one-NOT = one difference atom) and `side-five-six-tables/` (rectangle-cover witnesses for the
   5x5/6x6 `Represents` units). Findings that outlive a shift live here, not in `$PNP_SCRATCH`.
 - `examples/`: accepted Lean shapes to copy from, e.g. `L_meta_63792.lean` (gate list + `decide` obligations).
-- Runtime state (not tracked): $PNP_RUN/{active.txt, beat.log, actions.log, ok/, stop/, scratch/, logs/}.
+- Runtime state (not tracked): $PNP_RUN/{active.txt, beat.log, beatloop.stopped, actions.log, ok/, stop/, scratch/, logs/}.
 - AGENTS.md: how the project runs, for any agent harness and model (roles, tool contracts, rules, reboot, rebuild).
 - AGENT_BRIEF.md: the step worker's brief (the checker's rules).
 - automation/: the scripts that run from $PNP_SCRATCH; edit here, then `automation/manifest.sh` and `automation/deploy.sh`.

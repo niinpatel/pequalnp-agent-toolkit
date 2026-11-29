@@ -4,6 +4,7 @@
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/../tools/pnp_config.sh"
 L=$PNP_SCRATCH/t2/desk.lock; S=$PNP_SCRATCH/t2/desk.stamp
+mkdir -p "$PNP_SCRATCH/t2"   # release.sh asks this script after a lost release answer; it must not die on a fresh scratch
 exec 9>"$L"; flock 9
 now=$(date +%s.%N); last=$(cat "$S" 2>/dev/null || echo 0)
 w=$(python3 -c "print(max(0, 2.2 - ($now - $last)))"); sleep "$w"

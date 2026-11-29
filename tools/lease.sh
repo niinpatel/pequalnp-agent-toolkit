@@ -15,6 +15,17 @@ set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../automation/tools/pnp_config.sh"
 P=$PNP_RUN; CLONE=$PNP_CLONE; HERE="$(cd "$(dirname "$0")" && pwd)"
 export XDG_CACHE_HOME=$PNP_CACHE PNP_MODEL="${PNP_MODEL:-claude-opus-5-5}"
+# A lease dies 20 minutes after its last renewal, and the renewal loop (beatloop.sh) can go away without anyone
+# noticing: its hour cap, a kill, a reboot. So before asking for more work, say it if nothing is renewing what
+# active.txt already lists (the marker beatloop.sh writes on exit says when and why it stopped last time).
+held="$(grep -E '^L-[a-z]+-[0-9]+$' "$P/active.txt" 2>/dev/null | sort -u | tr '\n' ' ')"
+# The pattern matches only a beatloop process ('bash <path>beatloop.sh'), never this grep or the operator's shell.
+if [ -n "$held" ] && ! ps -eo args= | awk '$1 ~ /(^|\/)bash$/ && $2 ~ /beatloop\.sh$/ {f=1} END{exit !f}'; then
+  echo "WARNING: nothing is renewing the leases active.txt still lists ($held); a lease dies 20 minutes after its" >&2
+  echo "last renewal. Last stop: $(cat "$P/beatloop.stopped" 2>/dev/null || echo 'no marker (killed hard, or never started)')" >&2
+  echo "Start it again: nohup setsid $HERE/beatloop.sh <hours|END_UTC> > /dev/null 2>&1 < /dev/null &" >&2
+  echo "$(date -u +%FT%TZ) LAPSE beatloop not running; active.txt lists $held" >> "$P/actions.log"
+fi
 proof=0; for a in "$@"; do [ "$a" = --proof-of ] && proof=1; done
 if [ "$proof" = 0 ] && [ -z "${LEASE_NO_REFRESH:-}" ]; then
   if grep -qE '^L-[a-z]+-[0-9]+$' "$P/active.txt" 2>/dev/null; then
