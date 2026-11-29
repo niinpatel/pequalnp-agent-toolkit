@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# deskpoll.sh END_UTC [interval_s] [lease.sh options...]: ask the desk for a unit every interval (default 1800 s)
+# deskpoll.sh END_UTC [interval_s] [lease.sh options...]: ask the desk for a unit every interval (default 300 s)
 # until END_UTC (e.g. 2026-11-28T03:30Z), with tools/lease.sh (which refreshes the clone first when nothing is held).
 # Zero model tokens. Gentle: one desk request per try; waits max(interval, the desk's retry_after_s) between tries.
 #   - On a lease (lease.sh exit 0, or 3 = leased but its imports failed to build): starts beatloop.sh if it is not
@@ -14,7 +14,7 @@
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/../automation/tools/pnp_config.sh"
 P=$PNP_RUN; HERE="$(cd "$(dirname "$0")" && pwd)"; L="$P/logs/deskpoll.log"
-end="$(date -u -d "${1:?END_UTC, e.g. 2026-11-28T03:30Z}" +%s)" || exit 2; iv="${2:-1800}"; shift; [ $# -gt 0 ] && shift
+end="$(date -u -d "${1:?END_UTC, e.g. 2026-11-28T03:30Z}" +%s)" || exit 2; iv="${2:-300}"; shift; [ $# -gt 0 ] && shift
 rm -f "$P/deskpoll.STOP"; fails=0
 echo "$(date -u +%FT%TZ) deskpoll start: every ${iv}s until $(date -u -d @"$end" +%FT%TZ), pid $$, options: $*" >> "$L"
 while [ "$(date +%s)" -lt "$end" ]; do
