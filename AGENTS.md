@@ -224,7 +224,9 @@ directory at $PNP_DATA.
   unrenewed.
 - `beatloop.sh` used to stop at its hour cap and leave no trace (a 6-hour cap did stop mid-shift). It now writes
   `$PNP_RUN/beatloop.stopped` on every exit (the time, why, the ids still listed) and `lease.sh` warns when nothing
-  is renewing a listed lease; an END_UTC argument replaces the guesswork of an hour count. Still check
+  is renewing a listed lease; an END_UTC argument replaces the guesswork of an hour count, and its sleeps wait on a
+  background `sleep` so a kill writes the marker at once (bash runs a trap only when the foreground command returns:
+  a plain `sleep 240` held one back for four minutes). Still check
   `ps -eo pid,args | grep -E '^ *[0-9]+ bash [^ ]*beatloop.sh'` before a long attempt, not after it fails.
 - The ledger, straight from `$PNP_RUN/actions.log` for 2026-11-29 (the whole day, not one operator's slice): 76
   leases, 69 releases -> 24 `missing_lemma`, 17 `other`, 14 `statement_seems_false`, 8 `exhausted`,

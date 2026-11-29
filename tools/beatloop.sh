@@ -25,6 +25,9 @@ fi
 # The marker of a loop that is running: it is written by the exit handler below, so its presence means the last loop
 # is gone and nothing is renewing what active.txt lists.
 rm -f "$P/beatloop.stopped"
+# bash runs a trap only when the foreground command returns, so a plain `sleep 240` would hold a kill back for up to
+# four minutes (seen: a TERM waited 240 s for the marker). Waiting on a background sleep lets the trap run at once.
+nap() { sleep "$1" & wait $!; }
 why="$cap reached"
 finish() {
   ids="$(grep -E '^L-[a-z]+-[0-9]+$' "$P/active.txt" 2>/dev/null | sort -u | tr '\n' ' ')"
@@ -50,7 +53,7 @@ while [ "$(date +%s)" -lt "$end" ]; do
       echo "$out" > "$P/stop/$id"; echo "$out" > "$P/STOPPED"
       grep -q "STOPPED $id" "$P/actions.log" 2>/dev/null || echo "$(date -u +%FT%TZ) STOPPED $id (project stop notice)" >> "$P/actions.log"
     fi
-    sleep 2
+    nap 2
     st="$(curl --proto '=https' -fsS -m 10 -G https://pequalnp.com/desk/step --data-urlencode "gap=$id" 2>/dev/null \
       | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print(d.get("state",""), ",".join(map(str, d.get("prs") or [])) or "-")' 2>/dev/null)"
     if [ -n "$st" ]; then
@@ -58,7 +61,7 @@ while [ "$(date +%s)" -lt "$end" ]; do
       [ "$old" != "$st" ] && echo "$(date -u +%FT%TZ) STATE $id $st" >> "$P/actions.log"
       echo "$st $(date -u +%H:%M:%S)" > "$P/state/$id"
     fi
-    sleep 2
+    nap 2
   done
-  sleep 240
+  nap 240
 done
