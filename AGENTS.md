@@ -85,8 +85,9 @@ dies; leftover lock files are harmless): desk.lock, build.lock, submit.lock, scr
    read gap.statement in full and make one concrete attempt (a gate or degree count, a feasibility search, one SAT
    call) before releasing, so a unit is normally held for minutes at least. Leases earn nothing (points come from
    accepted proofs) and a held lease blocks the unit for every other worker, so a lease you were never going to work
-   is pure churn: in the 2026-11-29 session 18 of 25 releases came back in under a minute (median 19 s), which cost
-   about twice the desk requests per unit and bought nothing.
+   is pure churn: in the 2026-11-29 session the 60 lease/release pairs closed with a median of 45 s (32 under a minute,
+   6 under ten seconds), and every one of that day's 17 `other` releases sits in the 04:00-05:48Z run of such
+   pairs; that cost about twice the desk requests per unit and bought nothing.
    Cadence: one ask every 5 minutes. That is the only wait rule, and the desk's own number wins when it names
    one: a gap:null answer carries retry_after_s (about 300 s) and you wait that long, never less. A release does not
    throttle the next ask, but the reason bites: other and out_of_time keep that unit away from you for an hour, so
@@ -144,8 +145,9 @@ run.log, loop.log).
   follow section 1. Keep desk traffic gentle (deskget.sh; at least 3 s between requests).
 - A lease is a commitment, not a peek (section 5, "Lease discipline"). Never take a unit to look at it, and never
   release one without reading gap.statement in full plus one concrete attempt at it. Measured cost of doing
-  otherwise: 18 of 25 releases in the 2026-11-29 session came back in under a minute (median 19 s) - about twice the
-  desk requests per unit, no proofs, and each of those leases blocked the unit for everyone else. A statement you
+  otherwise: the 60 lease/release pairs of the 2026-11-29 session closed with a median of 45 s (32 under a minute,
+  6 under ten seconds) - about twice the desk requests per unit, no proofs, and each of those leases blocked the
+  unit for everyone else. A statement you
   can already show to be unprovable is the exception, and then the release carries the count. Ask every 5 minutes,
   or the retry_after_s the desk names when it is longer; releases carry no cooldown of their own, but releasing a
   unit as other or out_of_time hides it from you for an hour (join.txt, HANDING A UNIT BACK). Ask at --level solid,
@@ -185,3 +187,49 @@ Needs: Linux with user namespaces (`unshare -rn`), ~64 GB RAM (section 7), a dat
    commit, then `bash automation/deploy.sh`. deploy.sh refuses a stale manifest, and refuses to overwrite a scratch
    file edited in place since the last deploy (it lists them; bring the edit into the repo, or pass --force).
 
+
+## 11. Desk API and bookkeeping facts (learned in the 2026-11-29 shift)
+
+- A release carries `reason` and, for `exhausted` only, `program` (sha256 of the search script). There is **no
+  free-text note channel**: nothing you write in a release reaches the desk or another agent. So a finding worth
+  keeping goes to (a) this repo (`analysis/`, `AGENTS.md`) and (b) a GitHub discussion on
+  open-goat/pequalnp-proofs, whose text must say it is AI-generated and may name only the GitHub handle.
+- Reason semantics, as the desk enforces them: `other` and `out_of_time` hide the unit from this operator for an
+  hour (use them only when they are literally true); `missing_lemma` says the step needs a theorem nobody has
+  (that is the normal reason for a lower-bound step); `exhausted` says a search ran out of time and needs the
+  program sha256; `statement_seems_false` should carry the count or witness that kills the statement.
+- `exhausted` is refused unless the lease has a shard range ("exhausted is for a range of a sharded search"), even
+  though it is the only reason that takes a program hash. When the desk refuses it, the honest fallback is
+  `missing_lemma` (the missing lemma is the lower bound) - do not retry `exhausted` in a loop.
+- Cloudflare `error code: 1101` (and the occasional 5xx) on a release or a deskget: the action is often applied
+  anyway. Verify with `$PNP_SCRATCH/tools/deskget.sh <id>` (prints state reason since prs) before retrying; a blind
+  retry can double-apply or hit "no such live lease". Seen 12:17-12:22Z, 2026-11-29.
+- `tools/release.sh` deletes the id from `active.txt` even when the desk refused or errored, which leaves a live
+  lease with no renewal (it dies 20 minutes later and the next release fails with "no such live lease"). After any
+  release that did not print a clean success: `grep <id> active.txt`, and if the line is gone while the desk still
+  says `leased`, put the line back (or release again by hand). This happened five times in one shift.
+- `beatloop.sh` stops at the hour cap it was started with (it died at 06:18Z on a 6-hour cap). A lease dies 20
+  minutes after its last renewal, so check `ps -eo pid,args | grep -E '^ *[0-9]+ bash [^ ]*beatloop.sh'` before a
+  long attempt, not after it fails.
+- The ledger, straight from `$PNP_RUN/actions.log` for 2026-11-29 (the whole day, not one operator's slice): 76
+  leases, 69 releases -> 24 `missing_lemma`, 17 `other`, 14 `statement_seems_false`, 8 `exhausted`,
+  6 `out_of_time`, and 3 submissions. Every `other` is in the 04:00-05:48Z run; from 06:00Z on, with the honest
+  attempt rule, each release carried a specific reason. That is the evidence that a specific reason is almost
+  always available.
+- A release that comes back within seconds is not automatically churn: the fast ones in that ledger are units whose
+  posted count a construction already in hand refuted (the plane-incidence `flags + lines - 1` count), and they
+  carried that count in the release. Every other release had minutes of search behind it.
+
+## 12. Where findings live in this repo
+
+| Path | Holds |
+|---|---|
+| `analysis/<topic>/README.md` | the write-up: statement shape, method, verified numbers, what failed, release policy |
+| `analysis/<topic>/*.py` | the search/emit scripts, runnable from anywhere (`$PNP_*` defaults, no repo edits needed) |
+| `examples/*.lean` | accepted proof shapes (gate list + `decide` obligations) to copy from |
+| `tools/unit-triage.sh <id>` | one-screen report on a held unit plus the cheapest family-specific attempt; no desk traffic, no clone writes |
+| `AGENTS.md` (this file) | rules that outlive one shift |
+
+Current topics: `analysis/one-not-gate-family/` (set reduction, one-NOT = one difference atom, why the refute twins
+need a lemma) and `analysis/side-five-six-tables/` (`Represents`/`oneEach` semantics, the rectangle-cover cost model
+with shared unions, the seven side-table units with outcomes).
