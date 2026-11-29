@@ -26,8 +26,10 @@ failed, 4 refusing to overwrite a step file (pass --force or --out).
 """
 import json, os, re, subprocess, sys
 
-ROOT = os.environ.get('PNP_RUN', '/mnt/data/pequalnp-project')
-CLONE = os.environ.get('PNP_CLONE', os.path.join(ROOT, 'pequalnp-proofs'))
+# Paths come from the $PNP_* constants (automation/tools/pnp_config.sh); the fallbacks below are only a guess for a
+# single-directory setup, so export PNP_RUN / PNP_CLONE (or source pnp_config.sh) when yours differ.
+ROOT = os.environ.get('PNP_RUN') or os.path.expanduser('~/pequalnp-project')
+CLONE = os.environ.get('PNP_CLONE') or os.path.join(ROOT, 'pequalnp-proofs')
 
 def table(n, N):
     return [[(N >> (n*i + j)) & 1 for j in range(n)] for i in range(n)]
@@ -284,7 +286,8 @@ def main():
     print('wrote', path)
     if '--no-compile' in sys.argv:
         return 0
-    env = dict(os.environ); env['XDG_CACHE_HOME'] = os.environ.get('PNP_CACHE', '/mnt/data/cache')
+    env = dict(os.environ)
+    env['XDG_CACHE_HOME'] = os.environ.get('PNP_CACHE') or os.path.join(os.path.expanduser('~'), '.cache')
     r = subprocess.run(['lake', 'env', 'lean', g['file']], cwd=os.path.join(CLONE, 'lean'),
                        capture_output=True, text=True, env=env, timeout=1200)
     print('lean exit', r.returncode)

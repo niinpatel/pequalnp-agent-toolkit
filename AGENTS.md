@@ -23,32 +23,33 @@ checker's rules, is in AGENT_BRIEF.md; it is the only copy of those rules.
   release reasons add `reduced` (after sending a reduction).
 
 ## 2. Roles and the harness contract
-| Role | Needs from the harness | Proven with |
+| Role | Needs from the harness | Notes |
 |---|---|---|
-| Operator (main loop) | shell, file editing, HTTPS, starting detached background processes (nohup/setsid), reading logs, talking to the owner | Claude Code only so far |
-| Step worker with a shell | the same, restricted by AGENT_BRIEF.md (one step, its own file, the tools in section 4) | Claude subagents only so far |
+| Operator (main loop) | shell, file editing, HTTPS, starting detached background processes (nohup/setsid), reading logs, talking to the owner | anyone who can run the commands in this file |
+| Step worker with a shell | the same, restricted by AGENT_BRIEF.md (one step, its own file, the tools in section 4) | a subagent or a second session works; give it one step and its own file |
 
 - The operator owns git, the desk, background jobs, and every message to the owner.
-- Claude-specific conveniences (not needed by other harnesses; nothing in the scripts depends on them): Claude's memory notes under ~/.claude, its
-  background-task notifications and per-job tmp folder, and its advisor tool.
+- Harness conveniences (memory notes, background-task notifications, a per-job temp folder, an advisor tool) are
+  optional: nothing in the scripts depends on them, so any harness with a shell and a file editor is enough.
 
 ## 3. Site constants
 Every path is a constant defined once in automation/tools/pnp_config.sh (shell) and pnp_config.py (Python twin, same
 defaults); each can be overridden by exporting the variable. `. <this repo>/automation/tools/pnp_config.sh` exports them
 into your shell, so the commands in this file (which use $PNP_REPO, $PNP_TOOLS, $PNP_RUN, $PNP_CLONE, $PNP_SCRATCH,
-$PNP_CACHE, $PNP_NODE_BIN, $PNP_PYLIB, $PNP_CADICAL, $PNP_DATA) work as written.
+$PNP_CACHE, $PNP_NODE_BIN, $PNP_PYLIB, $PNP_CADICAL, $PNP_DATA) work as written. The defaults below describe one working setup; every constant can be overridden, and
+no script assumes a particular host, user or disk layout.
 
 | What | Value |
 |---|---|
-| This repo (docs, tools/, automation/ snapshot) | $PNP_REPO (default: the repo holding pnp_config.sh; from a scratch copy ~/pequalnp-project); $PNP_TOOLS = $PNP_REPO/tools |
-| Data disk (runtime folder, caches, node, python libs) | $PNP_DATA (default /mnt/data) |
+| This repo (docs, tools/, automation/ snapshot) | $PNP_REPO (default: the directory holding `automation/tools/pnp_config.sh`); $PNP_TOOLS = $PNP_REPO/tools |
+| Data disk (runtime folder, caches, node, python libs) | $PNP_DATA (shipped default /mnt/data; point it anywhere with room, section 7) |
 | Runtime folder (state, logs, scratch: what actually runs) | $PNP_RUN (default $PNP_DATA/pequalnp-project); $PNP_SCRATCH = $PNP_RUN/scratch |
 | Clone of the fork (also symlinked as ./pequalnp-proofs) | $PNP_CLONE (default $PNP_RUN/pequalnp-proofs) |
 | GitHub handle / commit identity in the clone | $PNP_GH_USER (default: the owner in the clone's origin URL) |
-| GitHub CLI login | gh, signed in (~/.config/gh/hosts.yml) |
-| Lean | v4.36.0 via elan (~/.elan), Mathlib prebuilt in the clone's lean/.lake; always export XDG_CACHE_HOME=$PNP_CACHE (default $PNP_DATA/cache) |
-| SAT solver | cadical 2.1.2 (LRAT): $PNP_CADICAL (default $PNP_LEAN_BIN/cadical, $PNP_LEAN_BIN = ~/.elan/toolchains/leanprover--lean4---v4.36.0/bin) |
-| Node (for the project's checker scripts) | $PNP_NODE_BIN (v22.12.0; default $PNP_DATA/tools/node/bin) |
+| GitHub CLI login | `gh`, signed in (`gh auth status` shows it) |
+| Lean | the toolchain pinned by the clone (v4.36.0 at the time of writing) via elan, wherever elan installs it; Mathlib prebuilt in the clone's `lean/.lake`; always export XDG_CACHE_HOME=$PNP_CACHE (default $PNP_DATA/cache) |
+| SAT solver | cadical with LRAT (2.1.2 at the time of writing): $PNP_CADICAL (default `$PNP_LEAN_BIN/cadical`, i.e. next to the Lean toolchain's binaries) |
+| Node (for the project's checker scripts) | $PNP_NODE_BIN (any node v22 install works; default $PNP_DATA/tools/node/bin) |
 | python-sat | PYTHONPATH=$PNP_PYLIB (default $PNP_DATA/tools/pylib) |
 | Desk | https://pequalnp.com/desk/... ; public list https://data.pequalnp.com/data/desk/gaps.json |
 
@@ -96,9 +97,9 @@ dies; leftover lock files are harmless): desk.lock, build.lock, submit.lock, scr
    withheld and the desk names the come-back time.
    Level: ask --level solid, alternating with --level hard, and leave warmup as a fallback (after two NONE answers
    in a row at the higher levels). A unit's price grows with its level and an unleased proof still earns the
-   10-point floor, so warmup buys almost nothing: prices frozen into this session's leases ran 11-18 for warmup (all
-   of them "the literal negation of a reduction's hypothesis", i.e. refutations whose witness usually does not
-   exist), 34-60 for solid, 219-291 for hard, 1101 for open.
+   10-point floor, so warmup buys almost nothing: prices seen in one shift's leases ran 11-18 for warmup (all of
+   them "the literal negation of a reduction's hypothesis", i.e. refutations whose witness usually does not exist),
+   34-60 for solid, 219-291 for hard, 1101 for open.
    The one fast verdict is a statement you can show is unprovable from a count you already have - e.g. the plane
    incidence family, where flags + lines - 1 gates are necessary and sufficient (27 for Fano, 64 for order 3, 125
    for order 4), so a refutation offering one gate less has no witness: release it with reason statement_seems_false
@@ -125,18 +126,19 @@ Rules for the file: AGENT_BRIEF.md ("RULES THE CHECKER ENFORCES").
 Every script's header or docstring is its manual. Logs sit next to each job (send.log,
 run.log, loop.log).
 
-## 7. Resource needs (size the machine and the parallelism from these, not from this VM)
-- Full check (localcheck): up to ~18 GB, about 1 min; one at a time (build.lock).
-- One model compile: usually 4-7 GB; a few seconds to minutes.
+## 7. Resource needs (budget per process, then size the host)
+- Full check (localcheck): the checker dominates everything else. Budget ~16-24 GB for one check, one at a time
+  (build.lock serialises them); a merged proof's check has been measured around 14 GB peak and well under a minute.
+- One model compile: usually 4-7 GB; seconds to minutes.
 - SAT solver: one core, ~0.2 GB per process. CPU is otherwise nearly idle.
-- Rule: parallel model episodes <= (RAM_GB - 18 - 6) / 12. With 64 GB that is 3. Only a guidance, not enforced.
-- Disk: the clone with Mathlib is ~8 GB, on $PNP_DATA (the data disk had 103 GB free, 13 GB of it the clone).
-- The tight disk is `/`: 9.7 GB total and ~1.1 GB free at the end of the 2026-11-29 shift (inodes fine at 21%).
-  The elan toolchain alone is 3.2 GB, `$PNP_DATA/tools/node` and the Python libs live on the data disk, so what
-  eats `/` is scratch: `/tmp` held 1.1 GB of SAT CNFs that shift (25 files, 86-102 MB each, from finished
-  probes, none open). Write probe CNFs under `$PNP_RUN` instead of `/tmp`, and clean up after a probe run; a
-  full `/` breaks compiles, `gh` and elan, not the desk. No OOM in that shift: 62 GB RAM, ~41 GB free, and the
-  heaviest single process was the checker at 13.7 GB peak.
+- Parallelism: parallel model episodes <= (RAM_GB - 20 - 6) / 12, i.e. room for two checks plus ~6 GB of slack. A
+  64 GB host therefore runs about 3; treat it as guidance, not a limit the scripts enforce.
+- Disk: the clone plus Mathlib's prebuilt cache is 8-13 GB - keep it on the data disk ($PNP_DATA). The system disk
+  carries the toolchain (~3 GB for Lean) and the OS, so keep scratch off it: write SAT CNFs, probe output and
+  generated files under `$PNP_RUN`, never `/tmp`, and delete them when a run ends. A full system disk breaks
+  compiles, `gh` and elan while the desk keeps working, which makes it fail in a confusing way.
+- Measure your own host before sizing anything: `df -h / $PNP_DATA; nproc; free -g`, and `$PNP_TOOLS/timed.py <cmd>`
+  for one command's wall time and peak RSS.
 
 ## 8. Hard rules (each one learned the hard way)
 - Never kill with `pkill -f` / `pgrep -f` patterns that also match your own command line (it has killed the
@@ -159,9 +161,9 @@ run.log, loop.log).
   unit as other or out_of_time hides it from you for an hour (join.txt, HANDING A UNIT BACK). Ask at --level solid,
   alternating with --level hard, and treat warmup as a fallback: 11-18 points does not beat the 10-point floor.
 
-## 9. After a reboot or a VM resize
-1. `df -h / $PNP_DATA; nproc; free -g`. $PNP_DATA is a separate persistent disk; if it is not mounted, ask the owner
-   (it is set up in the VM's disk configuration, not by these scripts).
+## 9. After a host reboot, restart or resize
+1. `df -h / $PNP_DATA; nproc; free -g`. $PNP_DATA is meant to be a separate persistent disk; if it is missing, that
+   is a deployment problem for the owner - these scripts never mount anything.
 2. Every background job is gone, and END times / hour arguments of earlier runs may have passed. Decide with the owner what to restart.
 3. Leases: a lease without a renewal for 20 minutes is dead. For each line in active.txt run
    `$PNP_SCRATCH/tools/deskget.sh <id>`; remove the lines of steps you no longer hold (re-lease
@@ -172,12 +174,14 @@ run.log, loop.log).
    print SELFTEST OK; `$PNP_TOOLS/refresh-clone.sh` brings the clone up
    to upstream main first.
 
-## 10. Rebuilding on a new machine (verified = commands found in the session records or the scripts)
-Needs: Linux with user namespaces (`unshare -rn`), ~64 GB RAM (section 7), a data disk at $PNP_DATA (~70 GB used).
+## 10. Rebuilding on a new host (each step is a command found in the scripts)
+Needs: Linux with user namespaces (`unshare -rn`; the checker uses them), RAM and disk as in section 7, and a data
+directory at $PNP_DATA.
 
-1. Owner: an SSH key registered with GitHub; `gh auth login`. Install elan (https://github.com/leanprover/elan) and
-   node v22 (linux-arm64 here, unpacked at $PNP_DATA/tools/node) - how these two were installed is NOT recorded.
-2. `. <this repo>/automation/tools/pnp_config.sh` (export PNP_DATA first if the data disk is not at /mnt/data), then
+1. Owner: an SSH key registered with GitHub; `gh auth login`. Install elan (https://github.com/leanprover/elan), which
+   brings the pinned Lean toolchain, and a node v22 that ends up at $PNP_NODE_BIN (a distribution package, nvm, or an
+   unpacked release tarball under `$PNP_DATA/tools/node` all work).
+2. `. <this repo>/automation/tools/pnp_config.sh` (export PNP_DATA first if your data disk is somewhere else), then
    `mkdir -p $PNP_RUN/{scratch,logs,cache,ok,stop,state} $PNP_CACHE $PNP_DATA/tools`
 3. `cd $PNP_RUN && gh repo fork open-goat/pequalnp-proofs --clone` (if the fork exists, gh clones it
    and adds upstream; check `git remote -v` shows origin = the fork, upstream = open-goat, both SSH).
@@ -209,12 +213,12 @@ Needs: Linux with user namespaces (`unshare -rn`), ~64 GB RAM (section 7), a dat
   `missing_lemma` (the missing lemma is the lower bound) - do not retry `exhausted` in a loop.
 - Cloudflare `error code: 1101` (and the occasional 5xx) on a release or a deskget: the action is often applied
   anyway. Verify with `$PNP_SCRATCH/tools/deskget.sh <id>` (prints state reason since prs) before retrying; a blind
-  retry can double-apply or hit "no such live lease". Seen 12:17-12:22Z, 2026-11-29.
+  retry can double-apply or hit "no such live lease". Seen once around 12:17-12:22Z.
 - `tools/release.sh` deletes the id from `active.txt` even when the desk refused or errored, which leaves a live
   lease with no renewal (it dies 20 minutes later and the next release fails with "no such live lease"). After any
   release that did not print a clean success: `grep <id> active.txt`, and if the line is gone while the desk still
   says `leased`, put the line back (or release again by hand). This happened five times in one shift.
-- `beatloop.sh` stops at the hour cap it was started with (it died at 06:18Z on a 6-hour cap). A lease dies 20
+- `beatloop.sh` stops at the hour cap it was started with (a 6-hour cap did stop mid-shift). A lease dies 20
   minutes after its last renewal, so check `ps -eo pid,args | grep -E '^ *[0-9]+ bash [^ ]*beatloop.sh'` before a
   long attempt, not after it fails.
 - The ledger, straight from `$PNP_RUN/actions.log` for 2026-11-29 (the whole day, not one operator's slice): 76

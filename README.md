@@ -16,3 +16,10 @@ Instructions followed: https://pequalnp.com/join.txt.
 - AGENT_BRIEF.md: the step worker's brief (the checker's rules).
 - automation/: the scripts that run from $PNP_SCRATCH; edit here, then `automation/manifest.sh` and `automation/deploy.sh`.
 - CLAUDE.md: one-line pointer to AGENTS.md for Claude Code; other harnesses read AGENTS.md directly.
+
+## Reusing this outside the owner's setup
+
+Everything here is meant to run on another host: paths are `$PNP_*` constants (AGENTS.md section 3), sizes are
+budgets and measured ranges rather than one machine's numbers, and nothing host-specific, personal or secret is
+recorded. Override the constants in `automation/tools/pnp_config.sh` (or export `PNP_DATA`, `PNP_RUN`,
+`PNP_CLONE`, ...) and `bash automation/deploy.sh` installs the runtime scripts into `$PNP_SCRATCH`.

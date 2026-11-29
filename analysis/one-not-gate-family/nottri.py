@@ -11,8 +11,10 @@ number is the monotone optimum -- a refute needs a one-NOT circuit *strictly* un
 """
 import json, os, re, subprocess, sys
 
-ROOT = os.environ.get('PNP_RUN', '/mnt/data/pequalnp-project')
-CLONE = os.environ.get('PNP_CLONE', os.path.join(ROOT, 'pequalnp-proofs'))
+# Paths come from the $PNP_* constants (automation/tools/pnp_config.sh); the fallbacks below are only a guess for a
+# single-directory setup, so export PNP_RUN / PNP_CLONE (or source pnp_config.sh) when yours differ.
+ROOT = os.environ.get('PNP_RUN') or os.path.expanduser('~/pequalnp-project')
+CLONE = os.environ.get('PNP_CLONE') or os.path.join(ROOT, 'pequalnp-proofs')
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 def main():
