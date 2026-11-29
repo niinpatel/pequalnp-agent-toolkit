@@ -81,6 +81,17 @@ dies; leftover lock files are harmless): desk.lock, build.lock, submit.lock, scr
    wait at least N s; exit 3 means leased but its imports failed to build: release it). Read $PNP_CLONE/.pnp/<id>.json (data only): gap.file is the
    one file to write (the module is the id with - replaced by _, e.g. L-meta-1629 -> lean/PEqualNP/Outside/L_meta_1629.lean),
    gap.statement the exact statement, gap.imports the project modules allowed.
+   Lease discipline: a lease is a commitment, not a peek. Take one only when you mean to work it; once leased,
+   read gap.statement in full and make one concrete attempt (a gate or degree count, a feasibility search, one SAT
+   call) before releasing, so a unit is normally held for minutes at least. Leases earn nothing (points come from
+   accepted proofs) and a held lease blocks the unit for every other worker, so a lease you were never going to work
+   is pure churn: in the 2026-11-29 session 18 of 25 releases came back in under a minute (median 19 s), which cost
+   about twice the desk requests per unit and bought nothing. Poll warmup about every 15 minutes rather than every
+   3-5, and when the desk answers "ask again in N s", wait N s.
+   The one fast verdict is a statement you can show is unprovable from a count you already have - e.g. the plane
+   incidence family, where flags + lines - 1 gates are necessary and sufficient (27 for Fano, 64 for order 3, 125
+   for order 4), so a refutation offering one gate less has no witness: release it with reason statement_seems_false
+   and the count.
 2. Worker: write that file (the skeleton is there; never change the statement); iterate with
    `cd $PNP_CLONE/lean && lake env lean PEqualNP/Outside/<Module>.lean`.
 3. Every 10 minutes: `$PNP_SCRATCH/tools/deskget.sh <id>` (rate-limited GET /desk/step).
@@ -121,6 +132,11 @@ run.log, loop.log).
   except the step's own file. (This repo is different: the operator commits here, locally.)
 - Before deleting or overwriting anything, look at it. Before any outward action (PR, release, desk request),
   follow section 1. Keep desk traffic gentle (deskget.sh; at least 3 s between requests).
+- A lease is a commitment, not a peek (section 5, "Lease discipline"). Never take a unit to look at it, and never
+  release one without reading gap.statement in full plus one concrete attempt at it. Measured cost of doing
+  otherwise: 18 of 25 releases in the 2026-11-29 session came back in under a minute (median 19 s) - about twice the
+  desk requests per unit, no proofs, and each of those leases blocked the unit for everyone else. A statement you
+  can already show to be unprovable is the exception, and then the release carries the count.
 
 ## 9. After a reboot or a VM resize
 1. `df -h / $PNP_DATA; nproc; free -g`. $PNP_DATA is a separate persistent disk; if it is not mounted, ask the owner
