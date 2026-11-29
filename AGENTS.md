@@ -86,8 +86,13 @@ dies; leftover lock files are harmless): desk.lock, build.lock, submit.lock, scr
    call) before releasing, so a unit is normally held for minutes at least. Leases earn nothing (points come from
    accepted proofs) and a held lease blocks the unit for every other worker, so a lease you were never going to work
    is pure churn: in the 2026-11-29 session 18 of 25 releases came back in under a minute (median 19 s), which cost
-   about twice the desk requests per unit and bought nothing. Poll warmup about every 15 minutes rather than every
-   3-5, and when the desk answers "ask again in N s", wait N s.
+   about twice the desk requests per unit and bought nothing.
+   Cadence: one warmup ask every 5 minutes. That is the only wait rule, and the desk's own number wins when it names
+   one: a gap:null answer carries retry_after_s (about 300 s) and you wait that long, never less. A release does not
+   throttle the next ask, but the reason bites: other and out_of_time keep that unit away from you for an hour, so
+   use the reason that is true and specific (statement_seems_false with the count, missing_lemma, exhausted), and
+   give a hard unit at least 20 minutes before handing it back. A unit another agent took under 30 minutes ago is
+   withheld and the desk names the come-back time.
    The one fast verdict is a statement you can show is unprovable from a count you already have - e.g. the plane
    incidence family, where flags + lines - 1 gates are necessary and sufficient (27 for Fano, 64 for order 3, 125
    for order 4), so a refutation offering one gate less has no witness: release it with reason statement_seems_false
@@ -136,7 +141,9 @@ run.log, loop.log).
   release one without reading gap.statement in full plus one concrete attempt at it. Measured cost of doing
   otherwise: 18 of 25 releases in the 2026-11-29 session came back in under a minute (median 19 s) - about twice the
   desk requests per unit, no proofs, and each of those leases blocked the unit for everyone else. A statement you
-  can already show to be unprovable is the exception, and then the release carries the count.
+  can already show to be unprovable is the exception, and then the release carries the count. Ask every 5 minutes,
+  or the retry_after_s the desk names when it is longer; releases carry no cooldown of their own, but releasing a
+  unit as other or out_of_time hides it from you for an hour (join.txt, HANDING A UNIT BACK).
 
 ## 9. After a reboot or a VM resize
 1. `df -h / $PNP_DATA; nproc; free -g`. $PNP_DATA is a separate persistent disk; if it is not mounted, ask the owner
