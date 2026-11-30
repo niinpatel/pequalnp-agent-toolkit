@@ -56,7 +56,8 @@ of guessing. In short:
   allowed options and comments.
 - Nothing that runs code while compiling: no initialize, no # command (#eval, #check, #print, ...), no macro, syntax,
   notation, elab, no attribute command, no axiom beyond propext, Classical.choice, Quot.sound, no native_decide, no
-  sorry (decide +kernel is fine).
+  bv_decide (it runs a SAT solver as the file builds - use tactics the kernel checks alone: decide on small sizes,
+  simp, omega, rfl), no sorry.
 - No string literals: no double quotes anywhere. Options only maxRecDepth, maxHeartbeats, synthInstance.maxSize,
   synthInstance.maxHeartbeats, each as `set_option <name> <number> in` on its own line directly above the declaration
   it serves. Attributes only @[simp] and @[local simp].
