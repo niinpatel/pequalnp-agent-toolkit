@@ -1,22 +1,18 @@
 #!/usr/bin/env python3
-"""Scan Table-2 family steps (pr_open 0 in gaps.json; gaps.json refreshed when older than MAXAGE s, default 1200)
+"""Scan Table-2 family steps (pr_open 0 in the shared gaps.json cache: deskjson.py, one download at a time, 10 min TTL)
 for their desk state, newest id first, one desk request per 2.2 s (deskget.sh).
 Usage: t2scan.py [--forever END_HHMM] [--no-desk]
   once: prints 'id state reason' lines and a last line 'OPEN: ...'
   --forever: repeats passes until END (UTC HHMM), appending 'epoch id state reason since prs' to scratch/t2/scan.txt;
              steps seen settled (pr_open, checked, closed, withdrawn) or listed in tried.txt are not asked again."""
-import sys, os, re, json, time, subprocess
+import sys, os, re, time, subprocess
 import os, sys; sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), d) for d in ('.', '../tools', '../automation/tools', '../../automation/tools')]
-from pnp_config import RUN as P; G = P + '/cache/gaps.json'; D = P + '/scratch/t2'
+import deskjson
+from pnp_config import RUN as P; D = P + '/scratch/t2'
 HERE = os.path.dirname(os.path.abspath(__file__))
-age = int(os.environ.get('MAXAGE', '180'))
 pat = re.compile(r'^Table \d+: (for the monotone six-input f|six-input monotone f symmetric)')
 def cands():
-    if not os.path.exists(G) or time.time() - os.path.getmtime(G) > age:
-        tmp = G + '.t2tmp'
-        if subprocess.run(['curl', '-sSf', '--proto', '=https', '-m', '60', '-o', tmp,
-                           'https://data.pequalnp.com/data/desk/gaps.json']).returncode == 0: os.replace(tmp, G)
-    fam = [g['id'] for g in json.load(open(G))['gaps'] if pat.match(g.get('title', '')) and g.get('pr_open', 0) == 0]
+    fam = [g['id'] for g in deskjson.gaps() if pat.match(g.get('title', '')) and g.get('pr_open', 0) == 0]
     return sorted(fam, key=lambda i: -int(i.split('-')[-1]))
 def ask(i):
     r = subprocess.run([HERE + '/deskget.sh', i], capture_output=True, text=True)
@@ -40,7 +36,7 @@ if '--forever' in sys.argv:
             s, why, since, prs = ask(i)
             if s in ('pr_open', 'checked', 'closed', 'withdrawn') or prs != '-': settled.add(i)
             with open(D + '/scan.txt', 'a') as f: f.write('%d %s %s %s %s %s\n' % (time.time(), i, s, why, since, prs))
-            if time.time() - os.path.getmtime(G) > age: break  # refresh the list
+            if (deskjson.age() or 0) > deskjson.DEFAULT_TTL: break  # refresh the list (deskjson does it)
         time.sleep(max(0, 45 - (time.time() - tp)))
     sys.exit(0)
 op = []

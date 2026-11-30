@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """nemit.py <probe json> <out.lean> [statement]: Lean file for a NOT-gate witness (families A and B of nprobe.py).
-Statement taken from cache/gaps.json unless given (for tests). GateOp has no DecidableEq, so the conjuncts that
+Statement taken from the shared cache/gaps.json (deskjson.py) unless given (for tests). GateOp has no DecidableEq, so the conjuncts that
 compare an operation with NOT are proved by explicit terms (a Bool test isNot, decided, then converted)."""
 import sys, json
 import os, sys; sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), d) for d in ('.', '../tools', '../automation/tools', '../../automation/tools')]
-from pnp_config import RUN as P
 w = json.load(open(sys.argv[1])); gid = w['gid']; mod = gid.replace('-', '_'); n = w['n']
-stmt = sys.argv[3] if len(sys.argv) > 3 else {g['id']: g for g in json.load(open(P + '/cache/gaps.json'))['gaps']}[gid]['statement']
+import deskjson
+stmt = sys.argv[3] if len(sys.argv) > 3 else {g['id']: g for g in deskjson.gaps()}[gid]['statement']
 OP = {'and': 'GateOp.and', 'or': 'GateOp.or', 'not': 'GateOp.not'}
 gl = ', '.join(f'⟨{OP[op]}, [{", ".join(map(str, ins))}]⟩' for op, ins in w['gates'])
 jn = [j for j, (op, ins) in enumerate(w['gates']) if op == 'not' and (w['fam'] == 'A' or ins[0] >= n)][0]

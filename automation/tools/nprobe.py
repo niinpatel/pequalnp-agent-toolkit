@@ -11,7 +11,8 @@ from pnp_config import RUN as P, SCRATCH, CADICAL as CAD
 T = SCRATCH + '/tools'; W = SCRATCH + '/nprobe'
 gid = sys.argv[1]; to = sys.argv[2] if len(sys.argv) > 2 else '900'
 KO = int(sys.argv[3]) if len(sys.argv) > 3 else None; TO = int(sys.argv[4]) if len(sys.argv) > 4 else None  # test overrides
-g = {x['id']: x for x in json.load(open(P + '/cache/gaps.json'))['gaps']}[gid]
+import deskjson
+g = {x['id']: x for x in deskjson.gaps()}[gid]
 s_ = g['statement']; k = int(re.search(r'C\.size ≤ (\d+)', s_).group(1))
 if 'NestedCover.ReadsBack 5' in s_:
     fam, n = 'B', 5
