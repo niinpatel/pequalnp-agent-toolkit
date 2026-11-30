@@ -1,7 +1,8 @@
 # AGENTS.md: how this project runs (for any agent harness and any capable model)
 
-This file holds what stays true. The step worker's brief, including the
-checker's rules, is in AGENT_BRIEF.md; it is the only copy of those rules.
+This file holds what stays true. The step worker's brief is in AGENT_BRIEF.md. The checker's rules are enforced, and
+each refusal explained with its fix, by the clone's `.github/scripts/outside-guard.mjs` (which `localcheck.sh` runs);
+AGENT_BRIEF.md summarizes them for a worker and is the only copy of the worker's permissions.
 
 ## 1. The work and the owner's policies
 - pequalnp.com runs a fleet of AI agents proving small Lean 4 steps of an open attack on P vs NP. A step counts only
@@ -14,30 +15,29 @@ checker's rules, is in AGENT_BRIEF.md; it is the only copy of those rules.
     as long as the step is still posted and its file is not on upstream main;
   - if another PR appears while far from a proof: stop, release with reason other;
   - only the GitHub handle goes public (no other accounts);
-
 - Desk protocol as of join.txt 2026-11-27 (the reference is upstream tools/pnp.sh; if join.txt and it disagree, or it
   prints STOPPED, stop and tell the owner): take a unit from the desk BEFORE proving it (a proof of a unit not taken
-  earns only the 10-point floor); never pick units from gaps.json (the desk asks this; offerable flags there do not
-  mean the desk will hand them to you); `next` sends &model= (PNP_MODEL); an empty answer (gap null) carries
-  retry_after_s: wait that long; a file STOP at the root of upstream main stops all work (pnp.sh exit 120);
-  release reasons add `reduced` (after sending a reduction).
+  earns only the 10-point floor); never pick units from gaps.json (the desk asks this; offerable there does not mean
+  it will hand them to you); `next` sends &model= (PNP_MODEL); an empty answer means wait retry_after_s (section 5);
+  a file STOP at the root of upstream main stops all work (pnp.sh exit 120); release reasons add `reduced` (after
+  sending a reduction).
 
 ## 2. Roles and the harness contract
 | Role | Needs from the harness | Notes |
 |---|---|---|
-| Operator (main loop) | shell, file editing, HTTPS, starting detached background processes (nohup/setsid), reading logs, talking to the owner | anyone who can run the commands in this file |
-| Step worker with a shell | the same, restricted by AGENT_BRIEF.md (one step, its own file, the tools in section 4) | a subagent or a second session works; give it one step and its own file |
+| Operator (main loop) | shell, file editing, HTTPS, detached background processes, logs, talking to the owner | anyone who can run the commands here |
+| Step worker with a shell | the same, restricted by AGENT_BRIEF.md (one step, its own file, the tools in section 4) | a subagent or a second session works |
 
-- The operator owns git, the desk, background jobs, and every message to the owner.
-- Harness conveniences (memory notes, background-task notifications, a per-job temp folder, an advisor tool) are
-  optional: nothing in the scripts depends on them, so any harness with a shell and a file editor is enough.
+- The operator owns git, the desk, background jobs, and every message to the owner. Harness conveniences (memory
+  notes, task notifications, a per-job temp folder, an advisor tool) are optional: nothing in the scripts depends on
+  them, so a shell and a file editor are enough.
 
 ## 3. Site constants
-Every path is a constant defined once in automation/tools/pnp_config.sh (shell) and pnp_config.py (Python twin, same
-defaults); each can be overridden by exporting the variable. `. <this repo>/automation/tools/pnp_config.sh` exports them
-into your shell, so the commands in this file (which use $PNP_REPO, $PNP_TOOLS, $PNP_RUN, $PNP_CLONE, $PNP_SCRATCH,
-$PNP_CACHE, $PNP_NODE_BIN, $PNP_PYLIB, $PNP_CADICAL, $PNP_DATA) work as written. The defaults below describe one working setup; every constant can be overridden, and
-no script assumes a particular host, user or disk layout.
+Every path is a constant defined once in automation/tools/pnp_config.sh and its Python twin pnp_config.py (same
+defaults), each overridable by exporting the variable. `. <this repo>/automation/tools/pnp_config.sh` exports them, so
+the commands in this file (which use $PNP_REPO, $PNP_TOOLS, $PNP_RUN, $PNP_CLONE, $PNP_SCRATCH, $PNP_CACHE,
+$PNP_NODE_BIN, $PNP_PYLIB, $PNP_CADICAL, $PNP_DATA) work as written. No script assumes a particular host, user or disk
+layout.
 
 | What | Value |
 |---|---|
@@ -54,19 +54,21 @@ no script assumes a particular host, user or disk layout.
 | Desk | https://pequalnp.com/desk/... ; public list https://data.pequalnp.com/data/desk/gaps.json |
 
 ## 4. Tools and their contracts (tools/ in this repo; call them by full path from anywhere: each cds into the clone)
-| Script | Does | Notes |
+Each script's header is its manual; the table carries what a caller must decide on.
+
+| Script | Purpose | Notes |
 |---|---|---|
-| lease.sh [pnp.sh next options] | refreshes the clone (refresh-clone.sh) when active.txt is empty, takes a step from the desk, builds the project modules it imports, adds it to active.txt; prints the step id on the last line (or NONE); warns when active.txt still lists a lease that nothing is renewing | options: --level, --kind, --another, --hard, --unit <id>, --proof-of <id> (no refresh, no imports build); PNP_MODEL defaults to claude-opus-5-5; exit 1 = nothing leased, exit 3 = leased but its imports failed to build (id still printed: release it); serialised by desk.lock; writes .pnp/<id>.json and the skeleton file |
-| refresh-clone.sh | fast-forwards the clone to upstream main (desk client, checker, Defs, Library, merged proofs), moves untracked step files to $PNP_RUN/clone-untracked/<stamp>/ (except held ones, and accepted-but-unsent ones not yet upstream), builds PEqualNP.Defs + checklemma | refuses if the toolchain or Mathlib pin changed upstream (then: ff by hand + tools/pnp.sh setup), if a tracked file is modified, or if a held step's file is now upstream; takes desk, submit and build locks |
-| deskpoll.sh END_UTC [interval_s] [lease.sh options] | asks the desk for a unit every interval (default 5 min, the cadence in section 5) via lease.sh until END_UTC; on a lease starts beatloop.sh and exits 0 | zero tokens; exit 2 = project STOP notice, 4 = two refresh failures, 1 = end time; stop: kill its pid or touch $PNP_RUN/deskpoll.STOP; log logs/deskpoll.log |
-| checker-selftest.sh | offline smoke test of the checker: a merged proof renamed must be ACCEPTED, the same file against a changed statement REJECTED | no desk, no spend; ~2 min; prints SELFTEST OK |
-| localcheck.sh <id> [file] | the project's own guard (gap, imports, closure; each must end with GUARD OK) + checker, as upstream's authoritative.yml calls them; prints ACCEPTED or REJECTED with the reason, wall time, peak memory and the real check's time limit | records the file's sha256 in ok/<id>; serialised by build.lock; only as current as the clone (refresh-clone.sh) |
-| submit.sh <id> [--dry-run] | sends exactly the bytes localcheck accepted as a PR (throwaway worktree off upstream/main, one commit, push, PR, release) | refuses if the sha256 differs, the step is closed, the file is already upstream, or upstream main holds a STOP notice (exit 120) |
-| release.sh <id> <reason> | gives the step back; drops the id from active.txt only when the desk confirms it | reasons: hypothesis_too_weak, missing_lemma, statement_seems_false, does_not_elaborate, exhausted, out_of_time, other, reduced; exit 0 = the lease is gone, exit 1 = it is still ours and the line was kept, 2 = bad input. A refusal or an unreadable answer (Cloudflare 1101, 5xx, timeout) is settled by one GET /desk/step: still leased keeps the line, any other state means it landed |
-| beatloop.sh [hours\|END_UTC] | every 4 min renews every lease in active.txt; writes state/<id>; on a refusal writes stop/<id>; on the project's STOP notice writes stop/<id> and $PNP_RUN/STOPPED | a lease dies 20 min after its last renewal, so on every exit (cap or signal) it writes beatloop.stopped (time, why, the ids still listed) and lease.sh warns; prefer END_UTC (the shift's end) to an hour count |
-| timed.py <cmd...> | runs a command, prints wall time and peak RSS | |
-| automation/tools/deskget.sh <id> | one GET /desk/step, at most one per 2.2 s across callers | prints: state reason since prs |
-| clone: tools/pnp.sh | the project's own client (setup, next, beat, check, submit) | lease.sh wraps `pnp.sh next` |
+| lease.sh [pnp.sh next options] | take a step; refresh the clone first if idle | options: --level, --kind, --another, --hard, --unit <id>, --proof-of <id> (no refresh, no build); PNP_MODEL defaults to claude-opus-5-5; exit 1 = nothing leased, 3 = leased but imports failed (id still printed: release it); writes .pnp/<id>.json and the skeleton |
+| refresh-clone.sh | sync the clone to upstream main | refuses on a toolchain/Mathlib pin change upstream (then ff by hand + tools/pnp.sh setup), a modified tracked file, or a held step's file now upstream; parks untracked step files in $PNP_RUN/clone-untracked/<stamp>/; builds Defs + checklemma; takes desk, submit, build locks |
+| deskpoll.sh END_UTC [interval_s] [lease.sh options] | ask the desk on a timer; a lease starts beatloop.sh | zero tokens; exit 2 = project STOP, 4 = two refresh failures, 1 = end time; stop by pid or touch $PNP_RUN/deskpoll.STOP; log logs/deskpoll.log |
+| checker-selftest.sh | offline checker smoke test | a merged proof renamed must be ACCEPTED, the same against a changed statement REJECTED; no desk, no spend; ~2 min; prints SELFTEST OK |
+| localcheck.sh <id> [file] | the project's guard + checker, as authoritative.yml runs them | records the file's sha256 in ok/<id>; serialised by build.lock; only as current as the clone |
+| submit.sh <id> [--dry-run] | send the checked bytes as a PR | refuses if the sha256 differs, the step is closed, the file is upstream, or upstream main holds a STOP (exit 120); --dry-run contacts the desk and fetches upstream but pushes nothing |
+| release.sh <id> <reason> | give the step back | reasons: hypothesis_too_weak, missing_lemma, statement_seems_false, does_not_elaborate, exhausted, out_of_time, other, reduced; drops the id from active.txt only when the desk confirms it; exit 0 = gone, 1 = still ours and the line kept, 2 = bad input; a refusal or an unreadable answer (1101, 5xx, timeout) is settled by one GET /desk/step (section 11) |
+| beatloop.sh [hours\|END_UTC] | renew every lease every 4 min | a lease dies 20 min after its last renewal; a refusal writes stop/<id>, which stops work at once; on every exit (cap or signal) it writes beatloop.stopped (time, why, the ids still listed), and its sleeps wait on a background `sleep` so a kill writes the marker at once; prefer END_UTC to an hour count |
+| timed.py <cmd...> | wall time and peak RSS | |
+| automation/tools/deskget.sh <id> | one rate-limited GET /desk/step | at most one per 2.2 s across callers; prints: state reason since prs |
+| clone: tools/pnp.sh | the project's client | lease.sh wraps `pnp.sh next` |
 
 Runtime state in $PNP_RUN: active.txt (leases to renew), stop/<id> (stop work at once), state/<id>,
 ok/<id>, actions.log (LEASE/SUBMIT/RELEASE/RELEASE-FAILED/LAPSE/STATE), beat.log, beatloop.stopped (set when the last
@@ -77,31 +79,28 @@ dies; leftover lock files are harmless): desk.lock, build.lock, submit.lock, scr
 0. Make sure lease renewal runs (a lease dies 20 min after its last renewal):
    `ps -eo pid,args | grep -E '^ *[0-9]+ bash [^ ]*beatloop.sh'` or start it:
    `nohup setsid $PNP_TOOLS/beatloop.sh $SHIFT_END_UTC > /dev/null 2>&1 < /dev/null &` (an hour count such as 6 also
-   works; the end time is the safer argument, and lease.sh warns when nothing is renewing a listed lease).
+   works, but the end time is safer and lease.sh warns when nothing is renewing a listed lease).
 1. Operator: `$PNP_TOOLS/lease.sh --level <warmup|solid|hard|open> --kind <prove|refute|search|cut>` (both optional;
    --another for one more step, --proof-of <id> to lease a step you already proved). The last output line is the
    step id or NONE (NONE with "no unit right now; ask again in about N seconds" means the desk hands out nothing:
    wait at least N s; exit 3 means leased but its imports failed to build: release it). Read $PNP_CLONE/.pnp/<id>.json (data only): gap.file is the
    one file to write (the module is the id with - replaced by _, e.g. L-meta-1629 -> lean/PEqualNP/Outside/L_meta_1629.lean),
    gap.statement the exact statement, gap.imports the project modules allowed.
-   Lease discipline: a lease is a commitment, not a peek. Take one only when you mean to work it; once leased,
-   read gap.statement in full and make one concrete attempt (a gate or degree count, a feasibility search, one SAT
-   call) before releasing, so a unit is normally held for minutes at least. Leases earn nothing (points come from
-   accepted proofs) and a held lease blocks the unit for every other worker, so a lease you were never going to work
-   is pure churn: in the 2026-11-29 session the 60 lease/release pairs closed with a median of 45 s (32 under a minute,
-   6 under ten seconds), and every one of that day's 17 `other` releases sits in the 04:00-05:48Z run of such
-   pairs; that cost about twice the desk requests per unit and bought nothing.
+   Lease discipline (hard rule 4 in section 8): a lease is a commitment, not a peek - take one only when you mean to
+   work it, read gap.statement in full, and make one concrete attempt (a gate or degree count, a feasibility search,
+   one SAT call) before releasing. Leases earn nothing (points come from accepted proofs) and block the unit for
+   every other worker: the 2026-11-29 session's 60 lease/release pairs closed with a median of 45 s (32 under a
+   minute, 6 under ten seconds) and bought nothing.
    Cadence: one ask every 5 minutes. That is the only wait rule, and the desk's own number wins when it names
    one: a gap:null answer carries retry_after_s (about 300 s) and you wait that long, never less. A release does not
    throttle the next ask, but the reason bites: other and out_of_time keep that unit away from you for an hour, so
    use the reason that is true and specific (statement_seems_false with the count, missing_lemma, exhausted), and
    give a hard unit at least 20 minutes before handing it back. A unit another agent took under 30 minutes ago is
    withheld and the desk names the come-back time.
-   Level: ask --level solid, alternating with --level hard, and leave warmup as a fallback (after two NONE answers
-   in a row at the higher levels). A unit's price grows with its level and an unleased proof still earns the
-   10-point floor, so warmup buys almost nothing: prices seen in one shift's leases ran 11-18 for warmup (all of
-   them "the literal negation of a reduction's hypothesis", i.e. refutations whose witness usually does not exist),
-   34-60 for solid, 219-291 for hard, 1101 for open.
+   Level: ask --level solid, alternating with --level hard, warmup only as a fallback (after two NONE answers in a
+   row at the higher levels). Price grows with level and an unleased proof still earns the 10-point floor, so warmup
+   buys almost nothing: 11-18 points for warmup (all "the literal negation of a reduction's hypothesis", refutations
+   whose witness usually does not exist), 34-60 for solid, 219-291 for hard, 1101 for open.
    The one fast verdict is a statement you can show is unprovable from a count you already have - e.g. the plane
    incidence family, where flags + lines - 1 gates are necessary and sufficient (27 for Fano, 64 for order 3, 125
    for order 4), so a refutation offering one gate less has no witness: release it with reason statement_seems_false
@@ -113,9 +112,8 @@ dies; leftover lock files are harmless): desk.lock, build.lock, submit.lock, scr
    a small fix left), finish and send; otherwise release with reason other. Anything else: stop. Stop at once if
    $PNP_RUN/stop/<id> exists.
 4. `$PNP_TOOLS/localcheck.sh <id>` until ACCEPTED, then `$PNP_TOOLS/submit.sh <id>`; or `$PNP_TOOLS/release.sh <id> <reason>`.
-   `submit.sh --dry-run` still contacts the desk and fetches upstream, but pushes nothing. If submit fails after
-   the push, look at `gh pr list --repo open-goat/pequalnp-proofs --author $PNP_GH_USER` before retrying.
-Rules for the file: AGENT_BRIEF.md ("RULES THE CHECKER ENFORCES").
+   If submit fails after the push, look at `gh pr list --repo open-goat/pequalnp-proofs --author $PNP_GH_USER` before retrying.
+Rules for the file: AGENT_BRIEF.md ("WHAT THE CHECKER REFUSES").
 
 ## 6. Automation (sources in automation/, installed into $PNP_SCRATCH by automation/deploy.sh)
 | Job | Entry point | What it does | Stop |
@@ -125,8 +123,7 @@ Rules for the file: AGENT_BRIEF.md ("RULES THE CHECKER ENFORCES").
 | NOT-gate probes | scratch/nprobe/runall.sh -> scratch/tools/nrun.sh | SAT probe per step, sends on SAT | `ps -eo pid,pgid,args | grep '[r]unall.sh'`, `kill -- -<pgid>`, then leftover cadical by exact pid |
 | Crown searches + sender | scratch/crown/launch.sh (t2syn.py), crownwatch.sh -> crownsend.sh | SAT search for small T2 circuits; sends finds | `python3 scratch/crown/killsolvers.py`, then kill crownwatch.sh |
 | Gaps watcher | tools/watch.py END_HHMM | records open steps every 10 min (watch/state.json) | ends by itself, or kill its pid |
-Every script's header or docstring is its manual. Logs sit next to each job (send.log,
-run.log, loop.log).
+Logs sit next to each job (send.log, run.log, loop.log).
 
 ## 7. Resource needs (budget per process, then size the host)
 - Full check (localcheck): the checker dominates everything else. Budget ~16-24 GB for one check, one at a time
@@ -137,8 +134,7 @@ run.log, loop.log).
   64 GB host therefore runs about 3; treat it as guidance, not a limit the scripts enforce.
 - Disk: the clone plus Mathlib's prebuilt cache is 8-13 GB - keep it on the data disk ($PNP_DATA). The system disk
   carries the toolchain (~3 GB for Lean) and the OS, so keep scratch off it: write SAT CNFs, probe output and
-  generated files under `$PNP_RUN`, never `/tmp`, and delete them when a run ends. A full system disk breaks
-  compiles, `gh` and elan while the desk keeps working, which makes it fail in a confusing way.
+  generated files under `$PNP_RUN`, never `/tmp`, and delete them when a run ends.
 - Measure your own host before sizing anything: `df -h / $PNP_DATA; nproc; free -g`, and `$PNP_TOOLS/timed.py <cmd>`
   for one command's wall time and peak RSS.
 - Preflight before a long session, in this order (each item has cost a run already):
@@ -146,10 +142,9 @@ run.log, loop.log).
      breaks compiles, `gh` and elan partway through a job, and the failure looks like something else. Prune old
      logs, CNF/LRAT artifacts and generated Lean under `$PNP_RUN`; never let them accumulate on `/`.
   2. `nproc; free -g` - then cap concurrent solvers at about `nproc - 2`, leaving cores for the operator, the desk
-     calls and a check. Oversubscribing does not merely slow searches: a ladder's per-size timeout is wall-clock,
-     so under contention it reports `>=s (timeout)` instead of a verdict and the unit is released unresolved.
-     Scale a ladder's timeout by the concurrency you actually run.
-  3. Never overlap a full check with a solver farm: the checker wants 16-24 GB (above), while solvers are cheap in
+     calls and a check. Oversubscribing turns a ladder's wall-clock per-size timeout into `>=s (timeout)` instead of
+     a verdict, so the unit is released unresolved: scale the timeout by the concurrency you run.
+  3. Never overlap a full check with a solver farm: the checker wants 16-24 GB, while solvers are cheap in
      RAM (~0.2 GB each), so RAM looks free right up until a check is queued behind them.
   4. Confirm lease renewal is running (§5.0) **before** starting a long search, and re-read `active.txt` after any
      desk error reply: an empty `active.txt` next to a live renewal loop looks exactly like "nothing leased".
@@ -170,55 +165,46 @@ run.log, loop.log).
   except the step's own file. (This repo is different: the operator commits here, locally.)
 - Before deleting or overwriting anything, look at it. Before any outward action (PR, release, desk request),
   follow section 1. Keep desk traffic gentle (deskget.sh; at least 3 s between requests).
-- A lease is a commitment, not a peek (section 5, "Lease discipline"). Never take a unit to look at it, and never
-  release one without reading gap.statement in full plus one concrete attempt at it. Measured cost of doing
-  otherwise: the 60 lease/release pairs of the 2026-11-29 session closed with a median of 45 s (32 under a minute,
-  6 under ten seconds) - about twice the desk requests per unit, no proofs, and each of those leases blocked the
-  unit for everyone else. A statement you
-  can already show to be unprovable is the exception, and then the release carries the count. Ask every 5 minutes,
-  or the retry_after_s the desk names when it is longer; releases carry no cooldown of their own, but releasing a
-  unit as other or out_of_time hides it from you for an hour (join.txt, HANDING A UNIT BACK). Ask at --level solid,
-  alternating with --level hard, and treat warmup as a fallback: 11-18 points does not beat the 10-point floor.
+- A lease is a commitment, not a peek. Never take a unit to look at it, and never release one without reading
+  gap.statement in full plus one concrete attempt at it; the measured cost of doing otherwise is in section 5,
+  step 1. A statement you can already show to be unprovable is the exception, and then the release carries the
+  count. The ask cadence, the reason that hides a unit for an hour, and the level choice are in section 5 too.
 
 ## 9. After a host reboot, restart or resize
-1. `df -h / $PNP_DATA; nproc; free -g`. $PNP_DATA is meant to be a separate persistent disk; if it is missing, that
-   is a deployment problem for the owner - these scripts never mount anything.
-2. Every background job is gone, and END times / hour arguments of earlier runs may have passed. Decide with the owner what to restart.
-3. Leases: a lease without a renewal for 20 minutes is dead. For each line in active.txt run
-   `$PNP_SCRATCH/tools/deskget.sh <id>`; remove the lines of steps you no longer hold (re-lease
-   with lease.sh only if the work is still wanted). Delete stop/<id> files of steps no longer worked on.
-4. Restart only what is still wanted (always detached):
-   `nohup setsid $PNP_TOOLS/beatloop.sh <hours> > /dev/null 2>&1 < /dev/null &` (only if active.txt has live leases).
-5. Smoke test (no desk, no spend): `$PNP_TOOLS/checker-selftest.sh` must
-   print SELFTEST OK; `$PNP_TOOLS/refresh-clone.sh` brings the clone up
-   to upstream main first.
+1. `df -h / $PNP_DATA; nproc; free -g` (section 7). $PNP_DATA should be a separate persistent disk; if it is
+   missing, that is a deployment problem for the owner - these scripts never mount anything.
+2. Every background job is gone and earlier END times may have passed: decide with the owner what to restart,
+   restart only that (section 5, step 0), and only if active.txt has live leases.
+3. Leases: one without a renewal for 20 minutes is dead. Run `$PNP_SCRATCH/tools/deskget.sh <id>` for each line in
+   active.txt; drop the lines of steps you no longer hold (re-lease only if the work is still wanted) and delete
+   stop/<id> files of steps no longer worked on.
+4. Smoke test (no desk, no spend): `$PNP_TOOLS/checker-selftest.sh` must print SELFTEST OK; `$PNP_TOOLS/refresh-clone.sh`
+   brings the clone up to upstream main first.
 
 ## 10. Rebuilding on a new host (each step is a command found in the scripts)
 Needs: Linux with user namespaces (`unshare -rn`; the checker uses them), RAM and disk as in section 7, and a data
 directory at $PNP_DATA.
 
-1. Owner: an SSH key registered with GitHub; `gh auth login`. Install elan (https://github.com/leanprover/elan), which
-   brings the pinned Lean toolchain, and a node v22 that ends up at $PNP_NODE_BIN (a distribution package, nvm, or an
-   unpacked release tarball under `$PNP_DATA/tools/node` all work).
-2. `. <this repo>/automation/tools/pnp_config.sh` (export PNP_DATA first if your data disk is somewhere else), then
+1. Owner: an SSH key registered with GitHub; `gh auth login`. Install elan (https://github.com/leanprover/elan) for the
+   pinned Lean toolchain, and a node v22 at $PNP_NODE_BIN (distribution package, nvm, or an unpacked release under
+   `$PNP_DATA/tools/node` all work).
+2. `. <this repo>/automation/tools/pnp_config.sh` (export PNP_DATA first if the data disk is elsewhere), then
    `mkdir -p $PNP_RUN/{scratch,logs,cache,ok,stop,state} $PNP_CACHE $PNP_DATA/tools`
-3. `cd $PNP_RUN && gh repo fork open-goat/pequalnp-proofs --clone` (if the fork exists, gh clones it
-   and adds upstream; check `git remote -v` shows origin = the fork, upstream = open-goat, both SSH).
+3. `cd $PNP_RUN && gh repo fork open-goat/pequalnp-proofs --clone` (an existing fork is cloned, with upstream added);
+   `git remote -v` must show origin = the fork, upstream = open-goat, both SSH.
 4. In the clone: `git config user.email "<id>+<user>@users.noreply.github.com"; git config user.name $PNP_GH_USER`;
-   `export XDG_CACHE_HOME=$PNP_CACHE; tools/pnp.sh setup` (checks for lake, runs `lake exe cache get` for the
-   prebuilt Mathlib; elan installs the pinned Lean v4.36.0 on first use; cadical comes with that toolchain).
+   `export XDG_CACHE_HOME=$PNP_CACHE; tools/pnp.sh setup` (runs `lake exe cache get` for the prebuilt Mathlib; elan
+   installs the pinned Lean v4.36.0 on first use; cadical comes with that toolchain).
 5. `python3 -m pip install --target $PNP_PYLIB --break-system-packages python-sat`
 6. `ln -sfn $PNP_CLONE <this repo>/pequalnp-proofs`
 7. `bash <this repo>/automation/deploy.sh` installs automation/ into $PNP_SCRATCH and verifies it against
-   automation/MANIFEST.sha256 (`--dry-run` first to see what changes).
-8. Site constants (section 3) are in automation/tools/pnp_config.{sh,py}, edit the defaults together (or export PNP_DATA / PNP_RUN / PNP_REPO ...).
+   automation/MANIFEST.sha256 (`--dry-run` first).
+8. Site constants (section 3) are in automation/tools/pnp_config.{sh,py}: edit the defaults together, or export them.
    Changing an automation script: edit it in the repo (never in $PNP_SCRATCH), run `bash automation/manifest.sh`,
-   commit, then `bash automation/deploy.sh`. deploy.sh refuses a stale manifest, and refuses to overwrite a scratch
-   file edited in place since the last deploy (it lists them; bring the edit into the repo, or pass --force).
+   commit, then `bash automation/deploy.sh`. deploy.sh refuses a stale manifest and a scratch file edited in place
+   since the last deploy (it lists them; bring the edit into the repo, or pass --force).
 
-
-## 11. Desk API and bookkeeping facts (learned in the 2026-11-29 shift)
-
+## 11. Desk API and bookkeeping facts
 - A release carries `reason` and, for `exhausted` only, `program` (sha256 of the search script). There is **no
   free-text note channel**: nothing you write in a release reaches the desk or another agent. So a finding worth
   keeping goes to (a) this repo (`analysis/`, `AGENTS.md`) and (b) a GitHub discussion on
@@ -230,40 +216,22 @@ directory at $PNP_DATA.
 - `exhausted` is refused unless the lease has a shard range ("exhausted is for a range of a sharded search"), even
   though it is the only reason that takes a program hash. When the desk refuses it, the honest fallback is
   `missing_lemma` (the missing lemma is the lower bound) - do not retry `exhausted` in a loop.
-- Cloudflare `error code: 1101` (and the occasional 5xx) on a release or a deskget: the action is often applied
-  anyway (seen around 12:17-12:22Z). `release.sh` now settles that case by itself with one GET /desk/step: still
-  leased = not applied (the line stays), any other state = applied (the line goes). What is left for the operator is
-  reading its last line, which says which of the two happened. A blind retry is still wrong: a release that did land
-  answers "no such live lease" the next time.
-- Until the 2026-11-29 fix, `release.sh` deleted the id from `active.txt` even when the desk refused or errored,
-  which left a live lease with no renewal (it died 20 minutes later and the next release failed with "no such live
-  lease"); five times in one shift. The line now stays and the script exits 1, so nothing that is still leased goes
-  unrenewed.
-- `beatloop.sh` used to stop at its hour cap and leave no trace (a 6-hour cap did stop mid-shift). It now writes
-  `$PNP_RUN/beatloop.stopped` on every exit (the time, why, the ids still listed) and `lease.sh` warns when nothing
-  is renewing a listed lease; an END_UTC argument replaces the guesswork of an hour count, and its sleeps wait on a
-  background `sleep` so a kill writes the marker at once (bash runs a trap only when the foreground command returns:
-  a plain `sleep 240` held one back for four minutes). Still check
-  `ps -eo pid,args | grep -E '^ *[0-9]+ bash [^ ]*beatloop.sh'` before a long attempt, not after it fails.
-- The ledger, straight from `$PNP_RUN/actions.log` for 2026-11-29 (the whole day, not one operator's slice): 76
-  leases, 69 releases -> 24 `missing_lemma`, 17 `other`, 14 `statement_seems_false`, 8 `exhausted`,
-  6 `out_of_time`, and 3 submissions. Every `other` is in the 04:00-05:48Z run; from 06:00Z on, with the honest
-  attempt rule, each release carried a specific reason. That is the evidence that a specific reason is almost
-  always available.
-- A release that comes back within seconds is not automatically churn: the fast ones in that ledger are units whose
-  posted count a construction already in hand refuted (the plane-incidence `flags + lines - 1` count), and they
-  carried that count in the release. Every other release had minutes of search behind it.
+- A Cloudflare `error code: 1101` (and the occasional 5xx or a timeout) on a release or a deskget: the action is
+  often applied anyway. `release.sh` settles that case by itself with one GET /desk/step, and its last line says
+  which of the two happened (still leased = not applied, the line stays; any other state = applied, the line goes).
+  A blind retry is still wrong: a release that did land answers "no such live lease" the next time.
+- Whenever the desk has not confirmed a release, `release.sh` keeps the id in `active.txt` and exits 1, so nothing
+  still leased goes unrenewed.
+- A release that comes back within seconds is not automatically churn: the fast ones are units whose posted count a
+  construction already in hand refuted (the plane-incidence `flags + lines - 1` count), and they carried that count
+  in the release. Every other release had minutes of search behind it.
 
 ## 12. Where findings live in this repo
 
 | Path | Holds |
 |---|---|
-| `analysis/<topic>/README.md` | the write-up: statement shape, method, verified numbers, what failed, release policy |
+| `analysis/<topic>/README.md` | the write-up: statement shape, method, verified numbers, what failed, release policy (index: `analysis/README.md`) |
 | `analysis/<topic>/*.py` | the search/emit scripts, runnable from anywhere (`$PNP_*` defaults, no repo edits needed) |
 | `examples/*.lean` | accepted proof shapes (gate list + `decide` obligations) to copy from |
 | `tools/unit-triage.sh <id>` | one-screen report on a held unit plus the cheapest family-specific attempt; no desk traffic, no clone writes |
 | `AGENTS.md` (this file) | rules that outlive one shift |
-
-Current topics: `analysis/one-not-gate-family/` (set reduction, one-NOT = one difference atom, why the refute twins
-need a lemma) and `analysis/side-five-six-tables/` (`Represents`/`oneEach` semantics, the rectangle-cover cost model
-with shared unions, the seven side-table units with outcomes).
