@@ -5,10 +5,10 @@
 _pnp_here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ -z "${PNP_REPO:-}" ]; then
   if [ -f "$_pnp_here/../../AGENTS.md" ]; then PNP_REPO="$(cd "$_pnp_here/../.." && pwd)"   # sourced from the repo
-  else PNP_REPO="$HOME/pequalnp-project"; fi                                                 # sourced from scratch/tools
+  else PNP_REPO="$HOME/pequalnp-agent-toolkit"; fi                                                 # sourced from scratch/tools
 fi
 : "${PNP_DATA:=/mnt/data}"                          # data disk: runtime folder, caches, node, python libs
-: "${PNP_RUN:=$PNP_DATA/pequalnp-project}"          # runtime folder: state, logs, locks, scratch (what actually runs)
+: "${PNP_RUN:=$PNP_DATA/pequalnp-agent-toolkit}"          # runtime folder: state, logs, locks, scratch (what actually runs)
 : "${PNP_CLONE:=$PNP_RUN/pequalnp-proofs}"          # clone of the fork
 : "${PNP_SCRATCH:=$PNP_RUN/scratch}"                # running copies of automation/, per-step scratch
 : "${PNP_CACHE:=$PNP_DATA/cache}"                   # XDG_CACHE_HOME for lake / Mathlib

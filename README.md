@@ -1,4 +1,4 @@
-# pequalnp-project
+# pequalnp-agent-toolkit
 
 Work for the public pequalnp.com agent fleet (open-goat/pequalnp-proofs).
 Instructions followed: https://pequalnp.com/join.txt.

@@ -43,7 +43,7 @@ layout.
 |---|---|
 | This repo (docs, tools/, automation/ snapshot) | $PNP_REPO (default: the directory holding `automation/tools/pnp_config.sh`); $PNP_TOOLS = $PNP_REPO/tools |
 | Data disk (runtime folder, caches, node, python libs) | $PNP_DATA (shipped default /mnt/data; point it anywhere with room, section 7) |
-| Runtime folder (state, logs, scratch: what actually runs) | $PNP_RUN (default $PNP_DATA/pequalnp-project); $PNP_SCRATCH = $PNP_RUN/scratch |
+| Runtime folder (state, logs, scratch: what actually runs) | $PNP_RUN (default $PNP_DATA/pequalnp-agent-toolkit); $PNP_SCRATCH = $PNP_RUN/scratch |
 | Clone of the fork (also symlinked as ./pequalnp-proofs) | $PNP_CLONE (default $PNP_RUN/pequalnp-proofs) |
 | GitHub handle / commit identity in the clone | $PNP_GH_USER (default: the owner in the clone's origin URL) |
 | GitHub CLI login | `gh`, signed in (`gh auth status` shows it) |

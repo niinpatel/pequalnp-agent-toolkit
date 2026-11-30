@@ -53,6 +53,6 @@ done
 (cd "$S" && sha256sum -c --quiet --strict "$M") || { echo "deploy FAILED: verification against the manifest" >&2; exit 1; }
 cp "$M" "$REC"
 echo "deployed and verified: $(wc -l < "$M") files"
-if [ "$PNP_REPO" != "$HOME/pequalnp-project" ]; then
-  echo "note: this repo is not at ~/pequalnp-project; export PNP_REPO=$PNP_REPO for the jobs run from $S" >&2
+if [ "$PNP_REPO" != "$HOME/pequalnp-agent-toolkit" ]; then
+  echo "note: this repo is not at ~/pequalnp-agent-toolkit; export PNP_REPO=$PNP_REPO for the jobs run from $S" >&2
 fi

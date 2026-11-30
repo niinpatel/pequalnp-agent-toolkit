@@ -10,9 +10,9 @@ _e = os.environ.get
 
 if _e('PNP_REPO'): REPO = _e('PNP_REPO')
 elif os.path.isfile(os.path.join(_here, '..', '..', 'AGENTS.md')): REPO = os.path.realpath(os.path.join(_here, '..', '..'))
-else: REPO = os.path.expanduser('~/pequalnp-project')
+else: REPO = os.path.expanduser('~/pequalnp-agent-toolkit')
 DATA = _e('PNP_DATA', '/mnt/data')                       # data disk: runtime folder, caches, node, python libs
-RUN = _e('PNP_RUN', DATA + '/pequalnp-project')          # runtime folder: state, logs, locks, scratch
+RUN = _e('PNP_RUN', DATA + '/pequalnp-agent-toolkit')          # runtime folder: state, logs, locks, scratch
 CLONE = _e('PNP_CLONE', RUN + '/pequalnp-proofs')        # clone of the fork
 SCRATCH = _e('PNP_SCRATCH', RUN + '/scratch')            # running copies of automation/, per-step scratch
 CACHE = _e('PNP_CACHE', DATA + '/cache')                 # XDG_CACHE_HOME for lake / Mathlib
