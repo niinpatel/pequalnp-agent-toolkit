@@ -27,7 +27,11 @@ cd "$CLONE" || exit 1
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 [ "$(git branch --show-current)" = main ] || { echo "refresh: the clone is not on main; nothing changed" >&2; exit 1; }
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "refresh: tracked files are modified in the clone; nothing changed:" >&2; git status --short --untracked-files=no >&2; exit 1; }
-timeout 180 git fetch -q upstream main || { echo "refresh: git fetch upstream main failed; nothing changed" >&2; exit 1; }
+# The fetch is the only step whose time depends on how far behind the clone is: a clone a few days old can be
+# thousands of commits behind, and a fixed 180 s converted that into "nothing changed" on every lease until
+# someone noticed. PNP_FETCH_TIMEOUT is the budget; a routine catch-up still finishes in seconds.
+timeout "${PNP_FETCH_TIMEOUT:-900}" git fetch -q upstream main || {
+  echo "refresh: git fetch upstream main failed (budget ${PNP_FETCH_TIMEOUT:-900}s; raise PNP_FETCH_TIMEOUT if the clone is far behind); nothing changed" >&2; exit 1; }
 old="$(git rev-parse HEAD)"; new="$(git rev-parse upstream/main)"
 if [ "$old" = "$new" ]; then echo "refresh: the clone is up to date (${old:0:9})"; exit 0; fi
 git merge-base --is-ancestor HEAD upstream/main || { echo "refresh: upstream main is not a fast-forward of the clone's HEAD; nothing changed" >&2; exit 1; }
