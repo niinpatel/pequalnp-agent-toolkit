@@ -48,6 +48,21 @@ Both are smaller statements than the parents, and both are stated verbatim in th
 they can be posted as units without new prose: the statements are the `hHasAnd` / `hBothOr` arguments of
 `R_meta_8217_1`, and the two steps in section 3.1 for 2057 can be cut the same way.
 
+## 3a. The restricted-support form costs 44, not 64
+
+Some leaves post the function on a *restricted* support: on `26` inputs the statement lists the 21 wires
+`2,4,5,6,7,8,10,11,12,14,…,25`, that is the 9 points outside `D` and the 12 nonzero lines. Both exclusions are
+forced by the function itself — a point of `D` is rejected by the `∉ D` conjunct, and line `0` is exactly `D`,
+so it holds no point the disjunction can use. So the object is the incidence graph `AG(2,3)`: 9 points, 12
+lines, 36 flags, every point on 4 lines and every line on 3 points.
+
+Point form on that support: for each of the 9 points, OR its 4 lines (3 gates) and AND with its point bit
+(1 gate), then OR the 9 terms (8 gates). Total `36 + 8 = 44`, `Monotone2`, checked on all `2^21` assignments of
+the used inputs with 0 mismatches. The line form gives `36 + 12 - 1 = 47`, and the 26-input count above (64)
+overcounts a restricted leaf by the 3 excluded points and the 1 excluded line. A posted bound of 43 for this
+support therefore sits one gate below a construction that exists, which is the shape that needs a *monotone*
+lower bound (section 5 of `analysis/desk-work-guidance/`) rather than a search.
+
 ## 4. Why this is not a one-hour unit
 
 The family's leaf files are 1000–5000 lines each, and each leaf is a genuine counting argument over the
