@@ -12,8 +12,8 @@ L_meta_18262 proof (explicit gate list, rcases/simp for Monotone2, decide +kerne
 import sys, json, re
 gid, tjs, out = sys.argv[1], sys.argv[2], sys.argv[3]
 import os, sys; sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), d) for d in ('.', '../tools', '../automation/tools', '../../automation/tools')]
-from pnp_config import RUN
-G = {g['id']: g for g in json.load(open(RUN + '/cache/gaps.json'))['gaps']}
+import deskjson
+G = {g['id']: g for g in deskjson.gaps()}
 g = G[gid]; st = g['statement']
 import os
 if os.environ.get('CROWN_TEST_BOUND'):  # test only: compile the template against a weaker bound

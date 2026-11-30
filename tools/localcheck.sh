@@ -20,17 +20,19 @@ export PATH="$PNP_NODE_BIN:$PATH" XDG_CACHE_HOME=$PNP_CACHE
 REL="${2:-lean/PEqualNP/Outside/$(echo "$GAP" | tr '-' '_').lean}"
 [ -f "$CLONE/$REL" ] || { echo "no file $CLONE/$REL" >&2; exit 2; }
 mkdir -p "$CACHE" "$P/ok"; rm -f "$P/ok/$GAP"
-# gaps.json: refresh when older than 3 minutes (one GET; the desk asks for gentleness).
-if [ ! -f "$CACHE/gaps.json" ] || [ -n "$(find "$CACHE/gaps.json" -mmin +3)" ]; then
-  T="$(mktemp "$CACHE/gaps.XXXXXX")"
-  curl -sSf --proto '=https' -m 60 -o "$T" https://data.pequalnp.com/data/desk/gaps.json && mv "$T" "$CACHE/gaps.json" || rm -f "$T"
-fi
+# gaps.json: the shared copy (automation/tools/deskjson.py - one download at a time across every consumer, TTL 10
+# minutes, a conditional compressed GET, so an unchanged list costs no bytes). --find also refreshes once when the
+# step is missing from a stale copy, so this is a real "not posted" and not an old file.
+GAPS="$(python3 -I "$HERE/../automation/tools/deskjson.py" --find "$GAP")" || {
+  if [ -n "$GAPS" ]; then echo "REFUSED: $GAP is not in the desk's posted list (settled, withdrawn, or not offered yet)"
+  else echo "REFUSED: no gaps.json (the desk is unreachable and no copy is cached; see the message above)"; fi
+  exit 1; }
 IN="$(mktemp -d "$CACHE/in.XXXXXX")"
 trap 'rm -rf "$IN"' EXIT
 G="$CLONE/.github/scripts/outside-guard.mjs"
 guard() { local out; out="$(node "$G" "$@")" || { printf '%s\n' "$out"; return 1; }
           printf '%s\n' "$out"; [ "$(printf '%s\n' "$out" | tail -n 1)" = "GUARD OK: $1" ] || { echo "the guard did not say GUARD OK: $1"; return 1; }; }
-guard gap "$CACHE/gaps.json" "$GAP" "$REL" "$IN" || { echo "REFUSED by the gap guard (is the step still posted?)"; exit 1; }
+guard gap "$GAPS" "$GAP" "$REL" "$IN" || { echo "REFUSED by the gap guard (the posted statement or kind differs from this file's)"; exit 1; }
 KIND="$(tr -d '\n' < "$IN/gap.kind")"
 guard imports "$CLONE/$REL" "$IN/imports.json" "$REL" "$KIND" || exit 1
 guard closure "$CLONE" "$IN/imports.json" "$REL" "$IN" "$KIND" || exit 1

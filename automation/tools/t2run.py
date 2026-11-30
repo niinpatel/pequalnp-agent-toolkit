@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Table 2 driver (monotone six-input f, "every AND/OR/NOT circuit has an AND/OR one no larger").
 Usage: t2run.py <gap id> [-j JOBS] [--send] [--force] [--no-check]
-  1. refresh cache/gaps.json if older than 5 min; read the posted statement; require the exact template shape
+  1. read the posted statement from the shared cache/gaps.json (deskjson.py: one download at a time, 10 min TTL,
+     a conditional GET); require the exact template shape
   2. least AND/OR size m and a witness (SAT, gentt.py mono + cadical), input symmetries of f
   3. certificate that no AND/OR/NOT circuit has m-1 gates: runcert.py direct (cap m-1) and, in parallel,
      gate elimination on each input orbit (both restrictions, cap m-3); smallest state count wins
@@ -13,6 +14,7 @@ Exit 0 done (ACCEPTED, and sent with --send); 2 skipped (state); 3 statement fal
 import sys, os, re, json, time, subprocess, itertools, argparse, shutil
 from concurrent.futures import ThreadPoolExecutor
 import os, sys; sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), d) for d in ('.', '../tools', '../automation/tools', '../../automation/tools')]
+import deskjson
 from pnp_config import RUN as P, CLONE, SCRATCH, CACHE, CADICAL as CAD, TOOLS as PT
 TOOLS = SCRATCH + '/tools'
 ap = argparse.ArgumentParser(); ap.add_argument('gid'); ap.add_argument('-j', type=int, default=8)
@@ -34,20 +36,10 @@ def desk_state():
     if w[3] != '-' and w[0] in ('open', 'leased'): return 'pr_open'  # a PR exists
     return w[0]
 def gaps_pr_open():
-    G = P + '/cache/gaps.json'
-    if time.time() - os.path.getmtime(G) > 180:
-        tmp = G + '.t2tmp.' + str(os.getpid())
-        if subprocess.run(['curl', '-sSf', '--proto', '=https', '-m', '60', '-o', tmp,
-                           'https://data.pequalnp.com/data/desk/gaps.json']).returncode == 0: os.replace(tmp, G)
-    g = {g['id']: g for g in json.load(open(G))['gaps']}.get(gid)
+    g = deskjson.gap(gid, fresh=True)   # right before sending: revalidate (a 304 moves no bytes)
     return None if g is None else g.get('pr_open', 0)
 # ---------- 1. statement
-G = P + '/cache/gaps.json'
-if not os.path.exists(G) or time.time() - os.path.getmtime(G) > 300:
-    tmp = G + '.t2tmp'
-    if subprocess.run(['curl', '-sSf', '--proto', '=https', '-m', '60', '-o', tmp,
-                       'https://data.pequalnp.com/data/desk/gaps.json']).returncode == 0: os.replace(tmp, G)
-gap = {g['id']: g for g in json.load(open(G))['gaps']}.get(gid)
+gap = deskjson.gap(gid)
 if gap is None: log('not posted in gaps.json'); sys.exit(2)
 stmt = gap['statement']
 mt = re.search(r'Nat\.testBit \((\d+ \* 2 \^ 32 \+ \d+)\)', stmt)

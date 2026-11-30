@@ -42,7 +42,16 @@ echo "$out" | cut -c1-4000
 id="$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); g=d.get("gap") or {}; print(g.get("id") or "")' .pnp/.last.json 2>/dev/null)"
 if [ $rc -ne 0 ] || [ -z "$id" ] || [ ! -f ".pnp/$id.json" ]; then echo NONE; exit 1; fi
 echo "$id" >> "$P/active.txt"
-echo "$(date -u +%FT%TZ) LEASE $id $*" >> "$P/actions.log"
+# The desk prices the unit when it leases it (lease.terms: kind, level, points) and counts the lease against a
+# capacity it also sends. Nothing read the terms, so level choice was eyeballed and actions.log could not be priced
+# afterwards: one line here and in the LEASE line, so points per kind and level come out of the log without opening
+# the record.
+terms="$(python3 -I -c 'import json,sys
+t=((json.load(open(sys.argv[1])).get("lease") or {}).get("terms") or {})
+print(" ".join(str(t.get(k, "-")) for k in ("kind", "level", "points")))' ".pnp/$id.json" 2>/dev/null)"
+[ -n "${terms:-}" ] || terms="? ? ?"
+echo "LEASE PRICE: $id $terms"
+echo "$(date -u +%FT%TZ) LEASE $id $* | $terms" >> "$P/actions.log"
 # Build the project modules the step may import (serialised with every other build here).
 mods="$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(" ".join(m for m in d["gap"].get("imports") or [] if m.startswith("PEqualNP")))' ".pnp/$id.json")"
 if [ "$proof" = 0 ] && [ -n "$mods" ]; then
