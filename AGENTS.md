@@ -141,10 +141,27 @@ run.log, loop.log).
   compiles, `gh` and elan while the desk keeps working, which makes it fail in a confusing way.
 - Measure your own host before sizing anything: `df -h / $PNP_DATA; nproc; free -g`, and `$PNP_TOOLS/timed.py <cmd>`
   for one command's wall time and peak RSS.
+- Preflight before a long session, in this order (each item has cost a run already):
+  1. `df -h /` - free space on the **system** disk first, and keep several GB rather than one. A nearly full `/`
+     breaks compiles, `gh` and elan partway through a job, and the failure looks like something else. Prune old
+     logs, CNF/LRAT artifacts and generated Lean under `$PNP_RUN`; never let them accumulate on `/`.
+  2. `nproc; free -g` - then cap concurrent solvers at about `nproc - 2`, leaving cores for the operator, the desk
+     calls and a check. Oversubscribing does not merely slow searches: a ladder's per-size timeout is wall-clock,
+     so under contention it reports `>=s (timeout)` instead of a verdict and the unit is released unresolved.
+     Scale a ladder's timeout by the concurrency you actually run.
+  3. Never overlap a full check with a solver farm: the checker wants 16-24 GB (above), while solvers are cheap in
+     RAM (~0.2 GB each), so RAM looks free right up until a check is queued behind them.
+  4. Confirm lease renewal is running (§5.0) **before** starting a long search, and re-read `active.txt` after any
+     desk error reply: an empty `active.txt` next to a live renewal loop looks exactly like "nothing leased".
+  5. Keep a one-line log next to each job's output saying what it is doing, so a later session can tell a stale
+     process from a live one without guessing.
 
 ## 8. Hard rules (each one learned the hard way)
 - Never kill with `pkill -f` / `pgrep -f` patterns that also match your own command line (it has killed the
-  operator's own shell more than once). Find exact pids with an anchored match and kill those, e.g. for the Table 2
+  operator's own shell more than once). A pattern matches when the string appears *anywhere* in your own command
+  line, including inside an `echo`, a comment or a heredoc that merely mentions it, and the `[x]yz` bracket trick
+  does not help there; either select on a field that the wrapper does not share (`awk '$2 ~ /python3$/'`) or pass
+  the pids explicitly. Find exact pids with an anchored match and kill those, e.g. for the Table 2
   pipeline, in this order: `ps -eo pid,args | awk '$2=="bash" && $3 ~ /t2day.sh$/ {print $1}'` (kill it first: it
   restarts t2loop), then the same for t2loop.sh, then `ps -eo pid,args | awk '$2 ~ /python3/ && $3 ~ /t2(scan|run).py$/ {print $1}'`.
   For SAT solvers use scratch/crown/killsolvers.py. Before killing anything that sends PRs, check that no send is in

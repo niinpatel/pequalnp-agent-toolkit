@@ -135,3 +135,33 @@ desk has nothing — but treat the *shape* statistics as stable:
    repository's tooling knows how to produce.
 3. **Build one of the missing certificate modes** (§5) rather than searching harder; each one converts a family,
    not a unit.
+
+## 9. Preflight, and four traps that cost a run
+
+Before spending a lease:
+
+- **Re-read the feed; do not trust a remembered count.** Offerable counts move by orders of magnitude within an
+  hour, and a witness-only unit can go `offerable` → `held` in about six minutes. A short interval between feed
+  reads is worth more than a longer search, because a witness-only unit one gate below a construction you can
+  write down is the cheapest proof this tooling produces. This is the public feed, not a desk request: the
+  five-minute ask cadence in `AGENTS.md` §5 is unchanged, and reads of the feed cost the desk nothing.
+- **Check the id's state before `--unit`.** `deskget.sh <id>` answers `open`/`leased` with a reason; a unit can be
+  open, unheld and still unbiddable (§7).
+- **Size the job to the band.** A lower bound one cap above `cap ≤ 8` is a lemma, not an evening's search (§5);
+  a value unit with `k ≥ 10` cannot be certified at all with the current encoder. Resource checks (system disk,
+  core budget, never overlapping a full check with a solver farm) are in `AGENTS.md` §7.
+
+Four traps, each paid for once:
+
+1. **`2 ^ 32` is exponentiation in Lean and XOR in Python.** A posted table like
+   `Nat.testBit (A * 2 ^ 32 + B) …` must be evaluated as `A * 2**32 + B`; run through `eval` in Python it silently
+   becomes a small unrelated table, and every verdict afterwards is about the wrong function. Two size ladders
+   went that way before the popcount (28 ones, 64-bit) gave it away.
+2. **Read a solver's model inside the solver's context.** `get_model()` after the `with Solver(...)` block exits
+   raises and loses a SAT witness that took minutes to find; capture it while the solver is alive.
+3. **A general-class certificate does not bound the monotone class.** `runcert.py` counts `AND/OR/NOT`; a
+   statement that quantifies over `Monotone2` needs the monotone bound, and a general UNSAT at a size says nothing
+   about it. Match the certificate's class to the statement's quantifier before choosing a cap.
+4. **`Represents` constrains only the one-hot rows.** For a `Fin n → Fin m` table the input is `oneEach u v`, so
+   the function is fixed on `n·m` rows and free elsewhere; a full-cube enumeration is a stronger, different
+   statement. Encode the rows the statement asks about.
