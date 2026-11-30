@@ -100,3 +100,57 @@ units above.
 - Assuming the posted refute is right: `L-meta-66927` refuted that. A refute step whose count is
   one gate below an explicit witness is provably false, but here the count matched the witness,
   i.e. the statement itself was wrong.
+
+## 6. The refute twins at a bound one above the true minimum (measured 2026-11-29)
+
+`L-meta-76306` (posted as a *refute* step, solid, 33 points) asks for
+
+```
+¬ (∃ C, Monotone2 C ∧ ReadsBack 12 C ∧ C.size ≤ 14 ∧ Represents (fun i j => Nat.testBit 21231567179 (6*i+j)) C)
+```
+
+The table has 12 ones (rows `110100 101000 000000 000001 100011 110010`). An exhaustive search over
+*all* covers by all-ones rectangles (up to six rectangles, shared row/column unions counted with the
+`union_gates` model of `witness.py`) gives a minimum of **15 gates**, so the rectangle-cover model is
+one gate short of the bound and the positive twin (`L-meta-76305`, the same table at `size ≤ 14`)
+looks false. The best cover found:
+
+```
+(0,)×(3,)  (1,)×(0,2)  (3,4)×(5,)  (0,5)×(0,1)  (4,5)×(0,4)
+```
+
+This is *not* a lower bound: `Represents` only constrains the 36 one-row-one-column inputs, so a
+circuit may use non-rectangular intermediate wires (a wire with a false positive over a zero cell can
+still be killed by a later AND), and no such circuit was ruled out here. Hence the release reason is
+`missing_lemma` (the missing lemma is "the monotone minimum of this table is 15"), never
+`statement_seems_false`, which would need an explicit 14-gate circuit.
+
+Where the frontier actually is: merged `L_meta_68541` proves `size ≤ 13` impossible for a 6×6 table
+by reducing it (its `RepInduced.induced` lemma: every row and column must be mixed, the restriction
+to the rows/cols that keep a 1 is a smaller circuit) to the exhaustive `build`/`live` search of
+`L_meta_67091` at bound 10. Proving this unit means re-parameterising that 2000-line reduction with
+our table and running the kernel `decide` search at the reduced bound — hours of work, not a
+side-table emit. Bound 14 for 6×6 is one above the fleet's best merged bound.
+
+## 2026-11-29 night: L-meta-64141, table 18125922 (5x5, 9 ones) — a verified 13-gate circuit
+
+The unit asks for `¬ ∃ C, Monotone2 C ∧ ReadsBack 10 C ∧ C.size ≤ 12 ∧ Represents A C` where
+`A i j = (18125922).testBit (5i+j)`. `Represents` (in `PEqualNP.Represents`) is only the 25 one-hot
+inputs `oneEach u v`, so this is a search over 25 constraints, not 1024 rows — `side2.py` in this
+directory generates it (`python3 side2.py 5 18125922 12 out.cnf`), with the `u`-variable source
+encoding so the CNF stays linear (1296 vars, 25,413 clauses at 12 gates).
+
+What is settled tonight:
+
+- **13 gates suffice** (cadical, SAT): wires `10: y2∨y0, 11: x1∨y4, 12: y3∨y0, 13: x0∨y0,
+  14: 13∨11, 15: x3∨10, 16: y1∨y4, 17: x1∨x3, 18: 17∧12, 19: 18∨x2, 20: 15∧19, 21: 16∧14,
+  22: 21∨20`, replayed on all 25 inputs with 0 mismatches.
+- 12 gates did not resolve in 10+ minutes at two seeds; 11 also open. The desk's claim is that 12 is
+  impossible, and the table is a **forest** with 9 edges and minimum vertex cover 5, so the general
+  forest bound `|E| + τ − 1 = 13` (note-1(b), `PEqualNP.MetaComplexity.L104`) predicts exactly the
+  13 that the search found. So the statement of 64141 is almost certainly true, and the missing piece
+  is a **bipartite** version of the forest bound: `L104` is stated for a `SimpleGraph` on `n` vertices
+  with one input per vertex, while a side table has 5+5 inputs and `Represents` on `oneEach` pairs.
+  A bipartite analogue of `ForestBound.claimQ` (or a reduction that turns a 5x5 table into the
+  simple-graph setting) is what a worker needs to instantiate L104 here; nothing in
+  `MetaComplexity/Helpers` mentions bipartite graphs (grep for `Bipartite` finds nothing).

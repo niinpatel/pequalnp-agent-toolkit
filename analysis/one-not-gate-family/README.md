@@ -42,7 +42,7 @@ finite and searchable, and why a positive answer is always an explicit witness (
 
 Both are monotone (0 NOTs), so they are *witness* units: `nottri.py` prints the terms, and the
 same terms emit as a Lean gate list (see `examples/L_meta_63792.lean` for the shape; the emitter
-for this family lives in the shift scratch, not yet checked in — the DP output is the gate list).
+for this family lives in the runtime scratch folder (`$PNP_RUN/scratch/`), not checked in — the DP output is the gate list).
 
 The 8-vertex graphs with more edges push the DP past a few minutes (each new set size multiplies the
 state space); `L-meta-59415` did not finish in 90 s. Run the DP under `timeout` and treat a timeout

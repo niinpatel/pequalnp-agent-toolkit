@@ -1,0 +1,78 @@
+# The frontier ("NatRun") engine: a compact route to circuit lower bounds, and where it stops
+
+Area: the L-meta units whose conclusion is a **general** lower bound, or the "monotone is enough" form
+
+> ∀ s, HasCircuitSize n f s → ∃ C, Monotone2 C ∧ C.size ≤ s ∧ C.eval = f
+
+The merged library holds 237 files that use this engine (`rootOK`/`stepOK`/`via`/`next`), the framework
+being the one copied into `L_meta_8672`. The tooling is deployed at `$PNP_SCRATCH/tools/`:
+
+| Script | What it does |
+|---|---|
+| `runcert.py n TT cap SYMGENS out.json` | the certificate: a front-to-back search over *sets* of functions reachable with `t ≤ cap` gates, closed under the AND/OR/NOT extensions, with an input-permutation symmetry group; proves "no fan-in-two AND/OR/NOT circuit with ≤ cap gates" |
+| `runsearch.py` | the same search without symmetry, as a cross-check (the two agree on the cases below) |
+| `emit2.py MODULE TTEXPR CIRCUIT OUTWIRE out.lean direct cert.json` | writes the Lean file: `hdr.lean`'s ten specific Mathlib imports + the framework + the certificate data + `lb : ∀ s, HasCircuitSize n f s → cap+1 ≤ s` + the monotone witness + the ∀∃ statement |
+| `emit2.py ... elim2 P DEPROW cert0 cert1` | the same from a **gate elimination** at input `P`: `LB = 2 + min(lb0, lb1)` from two certificates on the `n-1` input restrictions |
+| `exactsize.py n TT [mono] [maxs] [timeout]`, `cegar.py n s TT [mono]` | exact size by SAT, and the CEGAR row-reduction that settles a size from a handful of rows |
+
+Why it matters: an LRAT certificate at `n = 6, s = 8` measured 1,013,543 steps / 268 MB / about 2 GB of
+Lean, and at `s = 9` a single refutation passed 384 MB before finishing (see
+`analysis/value-units/README.md`). The frontier certificate for the *same* kind of statement is a list of
+at most a few thousand states, so it fits the 512 KiB file limit.
+
+## Measured envelope (n = 6, table 18369895817296935592 = `0xfeeefaeafeeafaa8`, no input symmetry)
+
+`runcert.py 6 <TT> cap - cert.json`:
+
+| cap | states | JSON | emitted Lean |
+|---|---|---|---|
+| 5 | 1 | 2.2 KB | — |
+| 6 | 3 | 2.5 KB | — |
+| 7 | 91 | 15 KB | — |
+| 8 | 905 | 140 KB | 403,647 bytes, `lake env lean` 2 m 30 s |
+| 9 | 12,507 | 1.97 MB | over the 512 KiB limit |
+
+The cap=8 file was compiled end to end with a placeholder witness: the framework, the 905-state closure
+(`hK`), `hT` and `lb : ∀ s, HasCircuitSize 6 f s → 9 ≤ s` all check; only the placeholder circuit's final
+`by decide` fails, which is exactly the part the real witness fills. So **cap ≤ 8 is the practical range
+for a six-input unit** (cap 9 is about 2 MB and would also multiply the compile time).
+
+## What that means per unit shape
+
+- **The ∀∃ "monotone is enough" form** (e.g. `L-meta-48430`, table `4276808392 * 2^32 + 4005619712`;
+  the merged `L_meta_36607` is the same shape at n = 6): the engine's `direct` mode *is* the proof, as
+  long as `cap = m - 1 ≤ 8` where `m` is the monotone witness size, and `m ≤ cap + 1`.
+- **A value unit** (`HasCircuitSize n f k ∧ ∀ t, HasCircuitSize n f t → k ≤ t`) needs the *exact*
+  optimum: `cap = k - 1`. So only `k ≤ 9` is reachable at n = 6, and the existence half still needs a
+  `k`-gate circuit from a SAT model.
+- **Gate elimination** (`elim2`) does not rescue a large optimum: it gives `LB = 2 + min(m0, m1)` from the
+  two `(n-1)`-input restrictions, so it is bounded by the *smaller* restriction's minimum.
+
+## The two units this settled tonight
+
+- `L-meta-79040` (table `18369895817296935592`, 132 points). `s = 7` and `s = 8` are UNSAT on the
+  authoritative `enc2` mirror, and kissat404 proves `s = 9` UNSAT in 374 s, so the optimum is **≥ 10**
+  (the desk's stated bound was 8). The certificate for `cap = 9` is 12,507 states / 1.97 MB, and the
+  gate-elimination bound is `2 + min(min0, min1)` maximised over the six inputs at `LB = 8` (measured:
+  `P=0..5` give `min(min0,min1) = 6, 6, 4, 3, 6, 5`). With the optimum at 10, the value statement needs
+  the 2 MB certificate, so it was handed back as `missing_lemma`.
+- `L-meta-48430` was handed back the same way *before* this engine was found; its shape is the ∀∃ form
+  above, so it was closable and was not closed. That is the concrete lesson: check for a
+  merged framework `grep -l rootOK` in `Outside/` before rating a lower-bound unit out of reach.
+
+## Rebuilding the two halves
+
+```
+# a general lower bound of cap+1 gates for a six-input table
+python3 $PNP_SCRATCH/tools/runcert.py 6 <TT> <cap> - cert.json          # or SYMGENS='1,0,2,3,4,5;...'
+python3 $PNP_SCRATCH/tools/emit2.py <MOD> '<TT>' 'and:0,1;or:6,2;...' <outwire> out.lean direct cert.json
+
+# the exact size, and a CEGAR shortcut
+python3 $PNP_SCRATCH/tools/exactsize.py 6 <TT> mono 12 300
+python3 $PNP_SCRATCH/tools/cegar.py 6 9 <TT>
+```
+
+`emit2.py` asserts `len(gates) <= LB`; the emitted final theorem is the ∀∃ statement, and a value unit
+needs its last block replaced by the `∧` form with `def C : Circuit := ⟨[...], outwire⟩` plus the same
+`lb` (this is the shape of the merged `V_meta_*__k4`…`__k6` files, where `lb` comes from `LinkN2` LRAT
+instead of the frontier).
