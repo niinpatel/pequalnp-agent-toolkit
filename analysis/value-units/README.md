@@ -108,8 +108,12 @@ measured band is `k <= 12` at n = 6**, and that is where the 1,604 merged n = 6 
 For `L-meta-125432` itself (table `14348256266`, 14 of 64 rows true) the certificate side is the cheap kind:
 `analysis/frontier-engine/cofstate.py` measures 101 states for cap 8, 1,249 for cap 9 (1.1x over the limit) and
 15,560 for cap 10 (13.6x over). Its exact minimum is *not* known: `s = 9` and `s = 10` are UNSAT (so `k >= 11`),
-`s = 11` and `s = 12` were not decided by cadical in 420 s each, `cegar.py` did not settle `s = 11` in 600 s
-either, and the monotone side's 15 is an upper bound. So the unit closes only if the minimum is 11 — cap 10 at
-7.1 MB on the plain frontier, which is the one place the state advantage of the sliced-domain engine (983 states
-against 15,560 at 64 cells) would be worth its build — and `k >= 12` puts it out of reach with every certificate
-mode this repository has.
+`s = 11` and `s = 12` were not decided by cadical in 420 s each, `cegar.py` did not settle `s = 11` in 600 s,
+and a six-solver portfolio on the `s = 11` instance (cadical 2.1.2 at 1,800 s; kissat404, cadical300,
+cadical195, glucose42 and mergesat3 at 1,700 s each, 9,960 variables / 44,313 clauses) closed with **no
+verdict**, while a stochastic search for an 11-gate witness reached 12 of 64 rows wrong and stopped. So the
+minimum at this width is beyond a half-hour single-core effort, and the monotone side's 15 is an upper bound.
+
+So the unit closes only if the minimum is 11 — cap 10 at 7.1 MB on the plain frontier, which is the one place the
+state advantage of the sliced-domain engine (983 states against 15,560 at 64 cells) would be worth its build — and
+`k >= 12` puts it out of reach with every certificate mode this repository has.
