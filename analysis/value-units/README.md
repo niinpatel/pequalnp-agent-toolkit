@@ -120,32 +120,33 @@ state advantage of the sliced-domain engine (983 states against 15,560 at 64 cel
 
 ## The one-hot `Fin 6 x Fin 6` family: the offerable pool, measured 2026-12-03
 
-The desk posts this family in three classes, and the class is what decides the work. Measured on one feed
-snapshot (4,398 entries, 222 offerable): **213 value units**, of which 197 are `FanInTwo` (any NOT placement,
-`value_max` 14-27), 9 are `Monotone2` (`value_max` 18-24) and 7 are `HasCircuitSize` full-cube units at n = 6 or
-n = 7 (`value_max` 24-42). The other 9 offerable units are not value units and none is a pure lower bound at
-`cap <= 8`; the closest is `L-meta-76434` (`¬ ∃ C`, `Monotone2`, `NestedCover.ReadsBack 12`, `size <= 16`), a bound
-at 16 inside a restricted class. `value_max` starts at 14, and five units sit there.
+One feed snapshot (4,454 entries, 235 offerable, taken 2026-12-03) held **222 value units**: 209 `FanInTwo`
+(101 with no NOT budget, `value_max` 14-17; 108 with `NotBracket.notCount C <= 1`, `value_max` 14-27), 6
+`Monotone2` (18-24) and 7 `HasCircuitSize` full-cube units at n = 6 or n = 7 (24-42). The 13 other offerable units
+are not value units and none is a pure circuit lower bound at `cap <= 8`; the closest is `L-meta-76434`
+(`not exists C`, `Monotone2`, `NestedCover.ReadsBack 12`, `size <= 16`), a bound at 16 inside a restricted class.
+Counts move between snapshots as units are taken and released; the shape does not.
 
 **The ladder must constrain 36 rows, not 4,096.** `Represents` fixes `C.eval` only on the twelve-input word
-`oneEach u v`, so only 36 of the 2^12 inputs are promised. `genmono_tt.py` and `gennot_tt.py` constrain every row,
-which answers a strictly stronger question and can report UNSAT where the posted statement is SAT.
-`gen_onehot.py` is the promise version of the same encoding (same variable layout, same normal-form groups, so its
-models decode with `decode_tt.py`):
+`oneEach u v`, so only 36 of the 2^12 input words are promised. `genmono_tt.py` and `gennot_tt.py` constrain every
+row, which answers a strictly stronger question and can report UNSAT where the posted statement is SAT.
+`gen_onehot.py` is the promise version of the same encoding (same variable layout and normal-form groups, so its
+models decode with `decode_tt.py`), and `valueunit_onehot.py <id>` runs the whole ladder for one posted unit:
 
 ```
 gen_onehot.py T s out.cnf [--fanintwo] [--drop=...]     # T is the 36-bit table, bit 6 * i + j at cell (i, j)
+valueunit_onehot.py L-meta-... [--lo N] [--hi N] [--timeout S]
 ```
 
-It reproduces the cases with a known answer: table `0x3f` (a full row) is SAT at `s = 0` because the row wire is an
-input; `0xfff` (two full rows) is UNSAT at `s = 0` and SAT at `s = 1`; a single cell is UNSAT at `s = 0` and SAT
-at `s = 1`.
+Validated on cases with a known answer: a full row is SAT at `s = 0` (the row wire is an input), a single cell is
+UNSAT at `s = 0` and SAT at `s = 1`, two cells in one column are SAT at `s = 2` (`row_a or row_b`, then `and` the
+column wire), and the decoded model of that last case reproduces the table on all 36 rows.
 
 ### What the merged corpus already answers, and what it does not
 
-The class is not decoration: merged one-hot files come in three of them, and they are not interchangeable.
-Matching every `Outside/` file whose statement names this family's table (`Nat.testBit T (6 * i.val + j.val)`),
-1,053 files cover 478 distinct tables:
+The class is not decoration: merged one-hot files come in three of them, and they are not interchangeable. Matching
+every file under `Outside/` whose statement names this family's table (`Nat.testBit T (6 * i.val + j.val)`), 1,053
+files cover 478 distinct tables:
 
 | class in the statement | merged files | distinct tables | `k` range |
 |---|---|---|---|
@@ -153,29 +154,31 @@ Matching every `Outside/` file whose statement names this family's table (`Nat.t
 | `FanInTwo` + `NotBracket.notCount C <= 1` | 385 | 259 | 7-15 |
 | `FanInTwo` (no NOT budget) | 178 | 178 | 9-14 |
 
-So a NOT-allowed answer is certified far less deep than a monotone one: **the unrestricted `FanInTwo` class tops
-out at `k = 14` in the whole corpus** while `Monotone2` reaches 18, and one NOT gate at a time reaches 15.
+So a NOT-allowed answer is certified far less deep than a monotone one: **the unrestricted `FanInTwo` class tops out
+at `k = 14` in the whole corpus** while `Monotone2` reaches 18, and one NOT gate at a time reaches 15.
 
-Cross-referencing the offerable pool against that, **in the unit's own class**:
+Cross-referencing the offerable pool against that, **in the unit's own class**, whether by table equality or by any
+row/column permutation of it:
 
-| posted class | offerable units (distinct tables) | tables already proved in that same class |
+| posted class | offerable units | tables already proved in that same class |
 |---|---|---|
-| `Monotone2` | 9 (9) | **0** |
-| `FanInTwo` + `notCount <= 1` | 101 (101) | **0** |
-| `FanInTwo` (no NOT budget) | 92 (92) | **0** |
+| `Monotone2` | 6 | **0** |
+| `FanInTwo` + `notCount <= 1` | 108 | **0** |
+| `FanInTwo` (no NOT budget) | 101 | **0** |
 
 Three consequences, all checkable from the feed and the tree:
 
-- **The desk posts exactly the complement.** No offerable unit repeats a table already proved in its own class, so
-  no submission can reuse a merged file, and every unit needs a certificate of its own.
-- **A posted `FanInTwo` unit is not settled by its table's monotone proof.** 187 of the 197 `FanInTwo` units post a
-  table whose *monotone* exact minimum is on main, and for 139 the posted `value_max` is that very number - but the
+- **The desk posts exactly the complement.** No offerable unit repeats a table already proved in its own class, by
+  equality or up to relabelling, so no submission can reuse a merged file and every unit needs a certificate of its
+  own.
+- **A posted `FanInTwo` unit is not settled by its table's monotone proof.** 192 of the 209 `FanInTwo` units post a
+  table whose *monotone* exact minimum is on main, and 143 have `value_max` equal to that very number - but the
   posted statement quantifies over a larger class, so the merged lower bound only bounds the smaller class. Table
   `1232380697` shows both sides: `V_meta_124111__k15.lean` proves the monotone minimum is 15 while
   `V_meta_124624__k14.lean` proves 14 with `notCount <= 1`, so NOT gates buy a gate there and the posted
   (unrestricted) value can only be `<= 14`.
-- **Five posted `FanInTwo` units are cheaper than their `value_max` says.** A merged `notCount <= 1` proof is
-  itself a valid witness for the unrestricted class, so the posted value is at most that `k`:
+- **Five posted `FanInTwo` units are cheaper than their `value_max` says.** A merged `notCount <= 1` proof is itself
+  a valid witness for the unrestricted class, so the posted value is at most that `k`:
 
   | unit | `value_max` | merged `notCount <= 1` `k` | posted value is at most | cap needed is at most |
   |---|---|---|---|---|
@@ -185,9 +188,9 @@ Three consequences, all checkable from the feed and the tree:
   | `L-meta-125416` | 16 | 15 | 15 | 14 |
   | `L-meta-125500` | 16 | 15 | 15 | 14 |
 
-  Three of them need `cap <= 13`, which is exactly the frontier of what the corpus certifies in that class, so these
-  are the cheapest positions in the whole pool after the `Monotone2` nine.
+  Three of them need `cap <= 13`, exactly the frontier of what the corpus certifies in that class, which makes these
+  five the cheapest positions in the pool after the `Monotone2` units.
 - **The posted caps sit past the demonstrated band in their own class.** Every posted unit needs a certificate at
-  `cap = value_max - 1`, i.e. 13 to 26, against a corpus whose unrestricted-`FanInTwo` maximum is 13 and whose
-  monotone maximum is 17. The `Monotone2` pool (`cap` 17-23, cheapest table `10415329772` at `value_max` 18) is the
-  only part of the pool that is within a demonstrated band at all.
+  `cap = value_max - 1`. The `Monotone2` pool (cap 17-23, cheapest table `10415329772` at `value_max` 18) is the only
+  part of the pool inside a demonstrated band at all; the unrestricted `FanInTwo` pool needs cap 13-16 against a
+  demonstrated 13, and `notCount <= 1` needs 13-26 against 14.
