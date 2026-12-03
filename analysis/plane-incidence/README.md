@@ -69,3 +69,26 @@ The family's leaf files are 1000–5000 lines each, and each leaf is a genuine c
 13-point plane (the `PG23` vertex-cover machinery of `L_meta_17503.lean` is 4403 lines). Reading the reduction
 tree costs an hour; closing a leaf is a research-sized session. The honest release for a leaf that a worker
 cannot finish is `missing_lemma`, naming the substep above.
+
+## 5. The two-wire leaf `L-meta-17675`: what main already carries (measured 2026-12-03)
+
+The leaf states: for a `Monotone2` circuit that `ReadsBack 26`, has no AND–AND pair inside a cone
+(`EdgeOwnership.InCone 26`), and has two wires `x6`, `x7` that both accept every one of the 52 incident
+`{point, line}` inputs, that never both accept a pair of legal 2-sets whose union is legal
+(`x2 = IsFree ∧ |right| ≤ 3 ∧` the two cone-wise `≤ 2` counts), and that each accept some legal input of size
+`≤ 2`, with `gateAt C (C.size - 1).op = and`: then `63 ≤ C.size`.
+
+Counts over `lean/PEqualNP/Outside/` at that state (96,172 files): 310 use `singerLines3`, 294 conclude
+`(63 : ℕ) ≤`, 146 conclude `(64 : ℕ) ≤`. Of the 112 files carrying this leaf's distinctive last-gate hypothesis
+`gateAt C (C.size - 1).op = and`, exactly one is a proved unit — the leaf itself. So **no merged proof takes a
+superset of these hypotheses**.
+
+What is merged for the leaf are checked cuts, not the leaf: `R_meta_17675_1` (328 lines), `_2` (146), `_3` (47)
+and `_65` (11). The short one is the useful map: it splits on `x6 < 50` versus `x6 ≥ 50` and is pure case
+assembly, so the leaf's content sits in those two cases, and neither is on main.
+
+The closest merged bound is `L_meta_2059` (1474 lines): `64 ≤ C.size` from the `C.eval`-level property (accept
+every incident pair, reject every 4-set with at most two points per line) **plus** the same `InCone` hypothesis.
+Its hypotheses are not implied by the two-wire ones — a wire's acceptance is not the circuit's output — so it
+does not close this leaf, and `63 ≤ C.size` would follow from it by `omega` only after that bridge exists. That
+bridge is the `missing_lemma` such a release should name.

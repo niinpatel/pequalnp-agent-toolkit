@@ -165,3 +165,26 @@ Four traps, each paid for once:
 4. **`Represents` constrains only the one-hot rows.** For a `Fin n → Fin m` table the input is `oneEach u v`, so
    the function is fixed on `n·m` rows and free elsewhere; a full-cube enumeration is a stronger, different
    statement. Encode the rows the statement asks about.
+
+## 10. A measured two-minima instance, and which ladder is the expensive one
+
+Table `4276677312 · 2³² + 4007716992` (n = 6, 32 of the 64 rows true), posted as a `refute` unit of exactly the
+§3 shape (measured 2026-12-03, cadical, all 2ⁿ rows, `gennot_tt.py` and its monotone twin `genmono_tt.py`,
+both in `analysis/value-units/`):
+
+| size s | general AND/OR/NOT | monotone AND/OR |
+|---|---|---|
+| 4–8 | UNSAT (seconds each) | — |
+| 9 | unresolved, 2 × 280 s | UNSAT (8,100 vars / 31,241 clauses, under 280 s) |
+| 10 | — | unresolved, 260 s |
+
+So `k ≥ 9` and `m ≥ 10`: no circuit of size ≤ 9 exists in either class, and the posted negation can only hold at
+a size where a general circuit exists and no monotone one of the same size does. Two consequences for planning:
+
+- **The general ladder is the expensive half.** UNSAT at `s = 8` comes back in seconds, `s = 9` does not come
+  back at all in five minutes, so a verdict at `n = 6` needs either a bespoke reachable-set search or a longer
+  budget than a shift allows. Run the monotone ladder in parallel; it is the cheaper of the two here.
+- **A measurement is not a proof, and this shape needs the bound, not the number.** Even with `k < m` in hand,
+  the Lean file needs a monotone lower bound at `cap = k`, and `k ≥ 9` is past the certificate band
+  (`analysis/value-units/`: `n ≤ 5`, or `n = 6` with `k ≤ 7`). Release such a unit as `missing_lemma` naming that
+  bound rather than spending the shift on a ladder that cannot end in a file.

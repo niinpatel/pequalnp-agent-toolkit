@@ -54,3 +54,23 @@ The generic part (lines 1–1100 of every one of the 46 files) is byte-identical
 the per-table part is machine-generated packed data. The generator is not in the repository: `grep -rn
 "lower_to_circuit6\|noCircuit" --include=*.py --include=*.sh` finds nothing. That, not the mathematics, is what
 blocks a worker from closing a 6-input value unit tonight.
+
+## A merged monotone answer does not settle a posted `FanInTwo` unit (measured 2026-12-03)
+
+The one-hot `Fin 6 × Fin 6` family (12 inputs, 36 promised rows,
+`Represents (fun i j => Nat.testBit T (6*i.val + j.val))`) has 522 merged `V_meta_*` files out of 31,698, so a
+posted unit's table can be found in one that is already on main. Check the gate class before reusing it: the
+merged file is usually stated for `Monotone2`, while the desk posts the same table with `FanInTwo` (any NOT
+placement), and the two minima need not agree.
+
+Worked example. Table `14348256266`, two files under `Outside/` name it:
+
+- `V_meta_124457__k15.lean` (4599 lines) proves the **monotone** minimum is exactly `15` — `Monotone2 C` in
+  both halves of the statement;
+- `L-meta-125432` posts the same table with `FanInTwo` and `value_max 15`, whose recorded basis is only that a
+  monotone circuit is also an unrestricted one. So `15` is an upper bound inherited from the monotone side, not
+  the posted value, and the merged proof does not imply the posted statement.
+
+A NOT-allowed lower bound at `s = 14` therefore needs the certificate route that the section above rules out at
+this width (12 inputs: far past the `n ≤ 5`, or `n = 6` with `k ≤ 7` band). Reusing a merged file is sound only
+when the quantifier over circuits matches word for word.
