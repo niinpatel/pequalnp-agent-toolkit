@@ -194,3 +194,42 @@ Three consequences, all checkable from the feed and the tree:
   `cap = value_max - 1`. The `Monotone2` pool (cap 17-23, cheapest table `10415329772` at `value_max` 18) is the only
   part of the pool inside a demonstrated band at all; the unrestricted `FanInTwo` pool needs cap 13-16 against a
   demonstrated 13, and `notCount <= 1` needs 13-26 against 14.
+
+### The three certificate shapes: what the per-table data actually is
+
+A merged one-hot file is a generic framework plus per-table data, and the per-table data is the *generator's
+output*, not a table literal. Classifying the 1,053 files by the framework their proof uses:
+
+| class | framework | files | `k` |
+|---|---|---|---|
+| `FanInTwo` | `ROOTS` + batched `decide +kernel` (Lean runs the search) | 61 | 9-13 |
+| `FanInTwo` | generated gate-elimination DAG (`prove_submatAS`, hundreds of `s<i>` nodes) | 70 | 13-14 |
+| `FanInTwo` | other | 47 | 11-14 |
+| `FanInTwo` + `notCount <= 1` | `ROOTS` + batched `decide +kernel` | 132 | 7-13 |
+| `FanInTwo` + `notCount <= 1` | generated gate-elimination DAG | 80 | 13-14 |
+| `FanInTwo` + `notCount <= 1` | other | 173 | 7-15 |
+| `Monotone2` | two packed hint shards (`Shard`/`chk`) | 257 | 12-17 |
+| `Monotone2` | `ROOTS` + batched `decide +kernel` | 1 | 14 |
+| `Monotone2` | other | 232 | 10-18 |
+
+What each shape carries per table, read off one file of each kind:
+
+- **`ROOTS` + batched `decide`.** Sixteen packed `Nat` literals (`bigNat_0..15`: the goal `2^P - 1`, the
+  complement, the twelve input masks), a 315-entry list of *true cells* (`rows2P`, with repetitions, from which
+  those literals are computed), a chain of `cut_i`/`done_i` lemmas that each `decide +kernel` a slice of the root
+  list, and a witness circuit. The framework part is generic; the literals and the slicing are not.
+- **Gate-elimination DAG.** Hundreds of lemmas `s0 … s2xx`, each naming a cofactor mask, a cap and a lane list
+  `[(child mask, child cap), …]` plus guard/binit pruning bits, with `transportASub` relabelling steps between
+  them; the top node is the whole promise and each child is one gate cheaper.
+- **Packed hints.** Two shards, each `⟨mask, cap, flag, orc⟩` where `orc` holds two packed bitsets; the whole
+  certificate is `[sh0, sh1]` and each shard is checked by `decide +kernel`.
+
+Two consequences for anyone planning to close one of these units:
+
+- **A table swap does not work.** Two `k = 13` files of the same shape differ in about 230 lines even though the
+  framework is shared, and what differs is exactly the per-table decomposition (packed literals, lane lists,
+  guards, transports). The framework is reusable; the decomposition is the work.
+- **Each class has its own generator.** The monotone class is covered at `k` 12-17 by the packed-hint shape, the
+  two NOT-allowed classes by the DAG shape at 13-14 and the `ROOTS` shape up to 13. So the generator that would
+  unlock a posted `FanInTwo` unit is the DAG one, and the generator for a posted `Monotone2` unit is the
+  packed-hint one; they are different programs.
