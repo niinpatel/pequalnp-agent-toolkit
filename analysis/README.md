@@ -51,4 +51,5 @@ true for anyone repeating the work, on any host.
 | `plane-incidence/` | the plane-incidence family: the `flags + lines − 1` count (`27` for Fano, `64` for order 3, `125` for order 4) and what it settles about bounds one gate below it |
 | `promise-bars/` | the promise-bar units: rectangle-cover measurements and why a refutation needs a construction plus a correctness proof |
 | `witness-cuts/` | witness decoding and Lean emission for the small multi-parity shapes, including the 15-gate cover analysis |
+| `two-output-circuits/` | one circuit answering two functions: the `L-meta`/`L-clb` produce-and-rule-out pairs, the measured common-factor cost of the `K5` three-colourability pair (25 gates verified, 22 posted), and why the rule-out twin is the expensive half |
 | `one-not-gate-family/` | the one-NOT family: set reduction to a difference atom, `notgate_sat.py`, and why the refute twins need a structural lemma |
