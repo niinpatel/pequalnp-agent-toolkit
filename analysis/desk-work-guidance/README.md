@@ -87,8 +87,12 @@ In rough order of how many offerable units each would unlock:
    "a general circuit of size `s` exists and **no monotone** circuit of size `≤ s` does". `runcert.py` certifies
    the general class only, so this direction cannot be proved with the current framework at any size.
 2. **A cap ≥ 9 certificate under 512 KiB.** One measured cap-9 certificate is 6,883 states / 1.13 MB, roughly
-   4× over the limit. Many six-input ∀∃ units sit exactly one cap above the band, so a factor of four in
-   encoding turns a whole family from unreachable into routine.
+   4× over the limit — but that is *not* an encoding gap. The file limit is a budget of about 1,150 states at
+   ~450 bytes each, and one more cap costs ×11-12 states, so no encoding buys a cap (`analysis/frontier-engine/
+   README.md`, "The state budget"). What buys one is fewer states for the same closure: the merged sliced-domain
+   engine's `bar` + `value6` + cut-hint pruning holds 342 states at 64 cells for cap 9 and 983 for cap 10
+   (medians over 458 and 177 merged domains) where the plain frontier on one six-input table needs 1,249 and
+   15,560 (`analysis/value-units/README.md`). Port that pruning, not the emitter.
 3. **A partial-specification certificate** — only the `Represents` one-hot rows rather than the full `2^n` cube.
    `analysis/side-five-tables/side5sat.py` decides those instances but does not certify: `∧`/`∨` commute with
    restriction, so the object to enumerate is the one-hot restriction of each wire, which `runcert.py` does not
@@ -140,7 +144,14 @@ desk has nothing — but treat the *shape* statistics as stable:
 2. **Take a witness-only unit whose bound is one below a construction** (§4): the fastest accepted proof this
    repository's tooling knows how to produce.
 3. **Build one of the missing certificate modes** (§5) rather than searching harder; each one converts a family,
-   not a unit.
+   not a unit. Before that build, price it in states: the state count is the file, one cap costs ×11-12 states
+   at a fixed width, and the merged corpus of the sliced-domain engine tops out at a proved bound of 12 at 64
+   cells (`analysis/value-units/README.md`). A generator aimed at `k = 15` is aimed at a width the merged
+   library has never reached; aim at `k <= 12` and the same work lands on units that exist.
+4. **Settle the least `k` before promising a proof.** A value unit's certificate sits at `cap = k - 1`, and one
+   cap is an order of magnitude: `L-meta-125432` (table `14348256266`) has `s = 9` and `s = 10` UNSAT and `s = 11`
+   and `s = 12` undecided in 420 s each, so it closes only if the answer is 11. Settling that one instance is
+   cheaper than a generator; a generator built first may answer a question nobody can use.
 
 ## 9. Preflight, and four traps that cost a run
 

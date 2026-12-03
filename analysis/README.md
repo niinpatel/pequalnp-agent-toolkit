@@ -41,10 +41,10 @@ true for anyone repeating the work, on any host.
 | Directory | Holds |
 |---|---|
 | `desk-work-guidance/` | which units can be closed and with what: the frontier engine's envelope, measurement recipes per unit shape, the two-minima rule for `refute` units, one-gate-gap triage, the certificate modes the framework lacks, and how to operate a lease |
-| `frontier-engine/` | the compact frontier ("NatRun") certificate: `runcert.py` usage, the measured cap/states/bytes envelope, per-unit-shape arithmetic, and `mkvalue.py` for turning a model plus certificate into a value-unit file |
+| `frontier-engine/` | the compact frontier ("NatRun") certificate: `runcert.py` usage, the measured cap/states/bytes envelope, `cofstate.py` for the state count of any table or cofactor against the file limit, per-unit-shape arithmetic, and `mkvalue.py` for turning a model plus certificate into a value-unit file |
 | `clb-shared-circuit/` | shared multi-output monotone circuits: a replay-verified 16-gate circuit carrying a 4×4 table and its complement, the two-output CNF that decides whether one gate less suffices, and `scan_offerable.py` for triaging the public feed without desk traffic |
 | `onehot-encoder/` | the 16-to-4 one-hot binary encoder: a replay-verified 22-gate circuit (all four bits as wires) and the SAT encodings that decide whether 21 suffices |
-| `value-units/` | hole-form value units: the size ladder, witness decoding from solver models, the LRAT certificate route and its measured byte sizes against the file limit |
+| `value-units/` | hole-form value units: the size ladder, witness decoding from solver models, the LRAT certificate route and its measured byte sizes against the file limit, and `domladder.py`, the bound the merged sliced-domain engine reaches per cofactor (max 12 at 64 cells) |
 | `side-five-tables/`, `side-five-six-tables/` | one-hot `Represents` families: SAT search and Lean witness emission, and the rectangle-cover cost model with shared unions |
 | `crown-family/`, `cover-tables/` | cover/rectangle families: the verified 45-gate construction, the grid-family floor, and the rectangle-cover search for the wide table units |
 | `plane-incidence/` | the plane-incidence family: the `flags + lines − 1` count (`27` for Fano, `64` for order 3, `125` for order 4) and what it settles about bounds one gate below it |

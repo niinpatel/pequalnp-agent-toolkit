@@ -74,3 +74,42 @@ Worked example. Table `14348256266`, two files under `Outside/` name it:
 A NOT-allowed lower bound at `s = 14` therefore needs the certificate route that the section above rules out at
 this width (12 inputs: far past the `n ≤ 5`, or `n = 6` with `k ≤ 7` band). Reusing a merged file is sound only
 when the quantifier over circuits matches word for word.
+
+## The band the sliced-domain engine actually reaches (measured 2026-12-03)
+
+`domladder.py` in this directory reads back every merged file that carries the engine the `V_meta_99xx__k9/10/11`
+files use — `def bar` + one `dom_`/`goal_`/`roots_` triple per cofactor + `lower_slice`/`lower_iso` — and prints
+what it costs. On this checkout: **2,695 merged files, 23,298 cofactor domains** (`--file` for one ladder).
+
+The statement is always proved on the *top* domain (all `2^n` cells), and in every one of those files that top
+certificate is **direct** (`low_<d> := S_<d>.noCircuit`); the cofactors below it supply the bounds the search's
+base case needs, they do not raise the top bound. So the bound a file reaches is what the direct search reaches:
+
+| top domain | files | bound: median | max | median certificate | median file |
+|---|---|---|---|---|---|
+| 64 cells (n = 6) | 1,604 | 9 | **12** | 16 KB | 180 KB |
+| 128 cells (n = 7) | 1,069 | 10 | **12** | 14 KB | 166 KB |
+| 256 cells (n = 8) | 8 | 13 | **13** | 131 KB | 450 KB |
+
+Per cofactor at 64 cells, one more bound costs (median [cheapest]) 17 KB [11 KB] at 9, 58 KB [9 KB] at 10,
+122 KB [17 KB] at 11, 69 KB [42 KB] at 12 — **x2-3 per level**, with a 4-8x spread between the cheapest table
+and the median one at the same `(cells, bound)`. The files themselves are 166-180 KB at the median and up to
+523 KB against the 524,288 B limit: the budget is what those bounds were bought with.
+
+**Why a k = 15 unit is out of reach.** Gate elimination gives `bound = #eliminated + bound(cofactor)`, so a
+15-gate bound at n = 6 could in principle be assembled from 14 at 32 cells, 13 at 16, 12 at 8 or 11 at 4 — but
+it buys no size: on table `14348256266` the 32-cell cofactor at cap `c` costs 0.5-0.6x what the 64-cell table
+costs at cap `c + 1` (776 states against 1,249, 8,403 against 15,560), so the gate the elimination charges is
+paid for in states (`analysis/frontier-engine/README.md`, "The state budget"). What the route would need instead
+is a bound no file in the corpus certifies at that width: the maxima are 12 at 64 cells, 10 at 32, 9 at 16, 6 at
+8 and 4 at 4, and no 16-cell domain in 2,079 reaches above 9 out of a space of 65,536 functions. **The engine's
+measured band is `k <= 12` at n = 6**, and that is where the 1,604 merged n = 6 files live.
+
+For `L-meta-125432` itself (table `14348256266`, 14 of 64 rows true) the certificate side is the cheap kind:
+`analysis/frontier-engine/cofstate.py` measures 101 states for cap 8, 1,249 for cap 9 (1.1x over the limit) and
+15,560 for cap 10 (13.6x over). Its exact minimum is *not* known: `s = 9` and `s = 10` are UNSAT (so `k >= 11`),
+`s = 11` and `s = 12` were not decided by cadical in 420 s each, `cegar.py` did not settle `s = 11` in 600 s
+either, and the monotone side's 15 is an upper bound. So the unit closes only if the minimum is 11 — cap 10 at
+7.1 MB on the plain frontier, which is the one place the state advantage of the sliced-domain engine (983 states
+against 15,560 at 64 cells) would be worth its build — and `k >= 12` puts it out of reach with every certificate
+mode this repository has.

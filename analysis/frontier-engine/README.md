@@ -14,6 +14,7 @@ being the one copied into `L_meta_8672`. The tooling is deployed at `$PNP_SCRATC
 | `emit2.py MODULE TTEXPR CIRCUIT OUTWIRE out.lean direct cert.json` | writes the Lean file: `hdr.lean`'s ten specific Mathlib imports + the framework + the certificate data + `lb : ∀ s, HasCircuitSize n f s → cap+1 ≤ s` + the monotone witness + the ∀∃ statement |
 | `emit2.py ... elim2 P DEPROW cert0 cert1` | the same from a **gate elimination** at input `P`: `LB = 2 + min(lb0, lb1)` from two certificates on the `n-1` input restrictions |
 | `exactsize.py n TT [mono] [maxs] [timeout]`, `cegar.py n s TT [mono]` | exact size by SAT, and the CEGAR row-reduction that settles a size from a handful of rows |
+| `cofstate.py n TT cap... [--fix K]` (in this directory) | the state count and byte projection of that closure on a table and on its `K`-fixed cofactors, against the 512 KiB limit — the "does this fit?" measurement, one run per cap |
 
 Why it matters: an LRAT certificate at `n = 6, s = 8` measured 1,013,543 steps / 268 MB / about 2 GB of
 Lean, and at `s = 9` a single refutation passed 384 MB before finishing (see
@@ -59,6 +60,41 @@ What that costs on the Lean side: the deployed `framework.lean` hard-codes `Gate
 enumeration and in `simplify_sound`, so a monotone certificate needs a framework variant and its soundness
 lemmas re-discharged, not only the Python flag. The class is worth having — `runcert.py` cannot express "no
 `Monotone2` circuit of this size" at *any* cap — but it buys no extra depth.
+
+## The state budget, and what one fixed input buys (measured 2026-12-03)
+
+The two numbers that decide "does a bound fit in a file" are the same two on every table: the certificate is a
+state list, and one emitted state costs about 450 bytes, so **the 512 KiB limit is a budget of about 1,150
+states** (140,506 B of JSON emitted 403,647 B of Lean for 905 states; 194,497 B of JSON for 1,249 states on the
+table below, i.e. 156 B of JSON and 452 B of Lean per state).
+
+Table `14348256266` (the one posted for `L-meta-125432`, 14 of 64 rows true) is a *cheap* table — its cap-8
+certificate is 101 states where the envelope table above needed 905. `cofstate.py` on this checkout:
+
+| instance | cap | states | JSON | emitted Lean | against 524,288 B |
+|---|---|---|---|---|---|
+| n = 6, all 64 cells | 8 | 101 | 17,322 B | 50,233 B | fits, 10% of the limit |
+| n = 6 | 9 | 1,249 | 194,497 B | 564,041 B | **1.1x over** |
+| n = 6 | 10 | 15,560 | 2,455,491 B | 7.1 MB | 13.6x over |
+| n = 5, one input fixed | 8 | 776 | 60,516 B | 175,496 B | fits |
+| n = 5 | 9 | 8,403 | 663,239 B | 1.9 MB | 3.7x over |
+| n = 5 | 10 | 95,283 | 7,691,842 B | 22 MB | 42x over |
+| n = 5 | 11 | — | — | — | past 240 s without closing |
+
+Two laws, both readable off that table:
+
+- **one more cap costs x11-12 states** at a fixed width (1,249 -> 15,560 at n = 6; 776 -> 8,403 -> 95,283 at
+  n = 5), i.e. an order of magnitude per gate of depth;
+- **fixing an input does not buy depth.** Elimination turns "no `c`-gate circuit" at n = 6 into "no
+  `c - 1`-gate circuit" on a cofactor, and that cofactor certificate costs 0.5-0.6x what the full table costs one
+  cap higher (776 states at cap 8 against 1,249 at cap 9; 8,403 at cap 9 against 15,560 at cap 10). The one gate
+  `elim2`/`one_gate_at` charges is paid for in states, roughly in full, so a deeper bound cannot be assembled
+  from narrower tables.
+
+So encoding cannot buy depth either: the emitter is already dense, and a certificate one cap deeper is ~12x
+bigger whatever the encoding. What buys depth is **fewer states for the same closure** — the `bar` + `value6` +
+cut-hint pruning of the sliced-domain engine in `analysis/value-units/README.md`, whose merged files hold 342
+states at 64 cells for cap 9 and 983 for cap 10 (medians) where this closure needs 1,249 and 15,560.
 
 ## What that means per unit shape
 
