@@ -111,6 +111,12 @@ desk has nothing — but treat the *shape* statistics as stable:
   out first.
 - **Pure lower bounds at `cap ≤ 8` are rare and can be unbiddable.** One such unit was refused by the desk
   (`twin_primary_open`) while open and unheld. See §7.
+- **The monotone-class lane is thin, measured on the whole feed** (2026-12-03, 4,100 gaps): 71 statements name
+  `Monotone2` against 121 naming `FanInTwo`, one of the 71 was offerable, and the five `¬(∀ s, HasCircuitSize n f s
+  → ∃ monotone C …)` refute units all have general minimum `> 8` — so each needs a monotone lower bound at
+  `cap ≥ 9`, past the band in both classes (`analysis/frontier-engine/`: the monotone envelope is 1.3–1.4x
+  smaller than the general one, not enough to reach `cap 9`). A monotone certificate mode buys no extra depth;
+  it only makes `cap ≤ 8` monotone bounds expressible, and no such unit is offerable.
 
 ## 7. Operating the lease
 

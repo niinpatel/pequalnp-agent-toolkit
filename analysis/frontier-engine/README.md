@@ -37,6 +37,29 @@ The cap=8 file was compiled end to end with a placeholder witness: the framework
 `by decide` fails, which is exactly the part the real witness fills. So **cap ≤ 8 is the practical range
 for a six-input unit** (cap 9 is about 2 MB and would also multiply the compile time).
 
+## The same envelope for the monotone class (measured 2026-12-03)
+
+`runmono.py` (in this directory) is `runcert.py` with the NOT branch of `succs` removed, so it counts states
+reachable by AND/OR only — the class the project calls `Monotone2`. It reproduces the general counts above when
+the same run is made with the NOT branch, which is how it was validated. Same table, no symmetry:
+
+| cap | general states / JSON | monotone states / JSON | saving |
+|---|---|---|---|
+| 6 | 3 / 2,310 B | 3 / 2,310 B | 1.00x |
+| 7 | 91 / 15,706 B | 78 / 13,760 B | 1.14x |
+| 8 | 905 / 140,506 B | 698 / 109,009 B | 1.29x |
+| 9 | 12,507 / 1,970,768 B | 8,660 / 1,369,431 B | 1.44x |
+
+A second table (`4276677312 * 2^32 + 4007716992`) gives 456 vs 321 states at cap 8 (1.39x), so the saving is
+1.3-1.4x, not the ~4x a cap-9 file would need. Emitted Lean runs about 2.9x the JSON (140,506 B -> 403,647 B at
+cap 8), so a monotone cap-9 file projects to ~3.9 MB: still ~8x over the limit. **The monotone class does not
+lift the band** — it stays `cap ≤ 8` at n = 6, exactly as for the general class.
+
+What that costs on the Lean side: the deployed `framework.lean` hard-codes `GateOp.not` in `Ok`, in the `next`
+enumeration and in `simplify_sound`, so a monotone certificate needs a framework variant and its soundness
+lemmas re-discharged, not only the Python flag. The class is worth having — `runcert.py` cannot express "no
+`Monotone2` circuit of this size" at *any* cap — but it buys no extra depth.
+
 ## What that means per unit shape
 
 - **The ∀∃ "monotone is enough" form** (e.g. `L-meta-48430`, table `4276808392 * 2^32 + 4005619712`;
