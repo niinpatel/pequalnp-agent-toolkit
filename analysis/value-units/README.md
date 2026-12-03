@@ -117,3 +117,49 @@ minimum at this width is beyond a half-hour single-core effort, and the monotone
 So the unit closes only if the minimum is 11 — cap 10 at 7.1 MB on the plain frontier, which is the one place the
 state advantage of the sliced-domain engine (983 states against 15,560 at 64 cells) would be worth its build — and
 `k >= 12` puts it out of reach with every certificate mode this repository has.
+
+## The one-hot `Fin 6 x Fin 6` family: the offerable pool, measured 2026-12-03
+
+The desk posts this family in three classes, and the class is what decides the work. Measured on one feed
+snapshot (4,398 entries, 222 offerable): **213 value units**, of which 197 are `FanInTwo` (any NOT placement,
+`value_max` 14-27), 9 are `Monotone2` (`value_max` 18-24) and 7 are `HasCircuitSize` full-cube units at n = 6 or
+n = 7 (`value_max` 24-42). The other 9 offerable units are not value units and none is a pure lower bound at
+`cap <= 8`; the closest is `L-meta-76434` (`¬ ∃ C`, `Monotone2`, `NestedCover.ReadsBack 12`, `size <= 16`), a bound
+at 16 inside a restricted class. `value_max` starts at 14, and five units sit there.
+
+**The ladder must constrain 36 rows, not 4,096.** `Represents` fixes `C.eval` only on the twelve-input word
+`oneEach u v`, so only 36 of the 2^12 inputs are promised. `genmono_tt.py` and `gennot_tt.py` constrain every row,
+which answers a strictly stronger question and can report UNSAT where the posted statement is SAT.
+`gen_onehot.py` is the promise version of the same encoding (same variable layout, same normal-form groups, so its
+models decode with `decode_tt.py`):
+
+```
+gen_onehot.py T s out.cnf [--fanintwo] [--drop=...]     # T is the 36-bit table, bit 6 * i + j at cell (i, j)
+```
+
+It reproduces the cases with a known answer: table `0x3f` (a full row) is SAT at `s = 0` because the row wire is an
+input; `0xfff` (two full rows) is UNSAT at `s = 0` and SAT at `s = 1`; a single cell is UNSAT at `s = 0` and SAT
+at `s = 1`.
+
+### What the merged corpus already answers, and what it does not
+
+1,053 merged files under `Outside/` match this family's statement pattern (`V_meta_*` naming both halves of the
+value statement) for 491 distinct tables, with the certificate `k` distribution `7:3, 9:6, 10:7, 11:47, 12:106, 13:216, 14:273, 15:141, 16:152, 17:83, 18:19` (files per k). So
+the family is closed routinely at cap 13-17, and 19 files sit at the top, `k = 18`.
+
+Cross-referencing the pool against that corpus:
+
+| pool | units | table already on main as a monotone proof | `value_max` equals that proven `k` |
+|---|---|---|---|
+| `FanInTwo` | 197 | **187** | 139 |
+| `Monotone2` | 9 | **0** | - |
+
+Two consequences, both checkable from the feed and the tree:
+
+- **The `FanInTwo` pool is built from tables whose monotone minimum is already proved.** Its `value_max` is the
+  monotone `k` (139 of 187) or a monotone construction below it, so the posted question is the *NOT-allowed*
+  exact size of a table whose monotone exact size is known. That needs a `FanInTwo` lower bound at `cap =
+  value_max - 1` (13 to 26), i.e. a bound in a **larger** class than the merged certificate at the same cap.
+- **The `Monotone2` pool is exactly the complement**: no unit there has its table on main, so a `Monotone2` unit is
+  the one place a merged-class certificate is both necessary and sufficient, and its cap is 17-23 against a corpus
+  whose maximum is 17. Table `10415329772` (`L-meta-124354`, `value_max` 18) is the cheapest of that pool.
