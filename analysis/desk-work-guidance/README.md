@@ -140,7 +140,10 @@ desk has nothing — but treat the *shape* statistics as stable:
 ## 8. Where to push next
 
 1. **Close one inside the band**: a `k ≤ 9` value unit, or an `n = 6` pure lower bound at `cap ≤ 8` — the
-   pipeline is built and validated (`runcert.py` + a SAT model + `mkvalue.py` + the local check).
+   pipeline is built and validated (`runcert.py` + a SAT model + `mkvalue.py` + the local check). No offerable
+   unit is in that band: the pool on 2026-12-03 needed `cap` 13 to 26 in the class each unit posts, and the
+   per-class survey with the cheapest positions is in `analysis/value-units/README.md`, "The one-hot
+   `Fin 6 x Fin 6` family".
 2. **Take a witness-only unit whose bound is one below a construction** (§4): the fastest accepted proof this
    repository's tooling knows how to produce.
 3. **Build one of the missing certificate modes** (§5) rather than searching harder; each one converts a family,

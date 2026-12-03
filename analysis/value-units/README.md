@@ -143,23 +143,51 @@ at `s = 1`.
 
 ### What the merged corpus already answers, and what it does not
 
-1,053 merged files under `Outside/` match this family's statement pattern (`V_meta_*` naming both halves of the
-value statement) for 491 distinct tables, with the certificate `k` distribution `7:3, 9:6, 10:7, 11:47, 12:106, 13:216, 14:273, 15:141, 16:152, 17:83, 18:19` (files per k). So
-the family is closed routinely at cap 13-17, and 19 files sit at the top, `k = 18`.
+The class is not decoration: merged one-hot files come in three of them, and they are not interchangeable.
+Matching every `Outside/` file whose statement names this family's table (`Nat.testBit T (6 * i.val + j.val)`),
+1,053 files cover 478 distinct tables:
 
-Cross-referencing the pool against that corpus:
-
-| pool | units | table already on main as a monotone proof | `value_max` equals that proven `k` |
+| class in the statement | merged files | distinct tables | `k` range |
 |---|---|---|---|
-| `FanInTwo` | 197 | **187** | 139 |
-| `Monotone2` | 9 | **0** | - |
+| `Monotone2` | 490 | 477 | 10-18 |
+| `FanInTwo` + `NotBracket.notCount C <= 1` | 385 | 259 | 7-15 |
+| `FanInTwo` (no NOT budget) | 178 | 178 | 9-14 |
 
-Two consequences, both checkable from the feed and the tree:
+So a NOT-allowed answer is certified far less deep than a monotone one: **the unrestricted `FanInTwo` class tops
+out at `k = 14` in the whole corpus** while `Monotone2` reaches 18, and one NOT gate at a time reaches 15.
 
-- **The `FanInTwo` pool is built from tables whose monotone minimum is already proved.** Its `value_max` is the
-  monotone `k` (139 of 187) or a monotone construction below it, so the posted question is the *NOT-allowed*
-  exact size of a table whose monotone exact size is known. That needs a `FanInTwo` lower bound at `cap =
-  value_max - 1` (13 to 26), i.e. a bound in a **larger** class than the merged certificate at the same cap.
-- **The `Monotone2` pool is exactly the complement**: no unit there has its table on main, so a `Monotone2` unit is
-  the one place a merged-class certificate is both necessary and sufficient, and its cap is 17-23 against a corpus
-  whose maximum is 17. Table `10415329772` (`L-meta-124354`, `value_max` 18) is the cheapest of that pool.
+Cross-referencing the offerable pool against that, **in the unit's own class**:
+
+| posted class | offerable units (distinct tables) | tables already proved in that same class |
+|---|---|---|
+| `Monotone2` | 9 (9) | **0** |
+| `FanInTwo` + `notCount <= 1` | 101 (101) | **0** |
+| `FanInTwo` (no NOT budget) | 92 (92) | **0** |
+
+Three consequences, all checkable from the feed and the tree:
+
+- **The desk posts exactly the complement.** No offerable unit repeats a table already proved in its own class, so
+  no submission can reuse a merged file, and every unit needs a certificate of its own.
+- **A posted `FanInTwo` unit is not settled by its table's monotone proof.** 187 of the 197 `FanInTwo` units post a
+  table whose *monotone* exact minimum is on main, and for 139 the posted `value_max` is that very number - but the
+  posted statement quantifies over a larger class, so the merged lower bound only bounds the smaller class. Table
+  `1232380697` shows both sides: `V_meta_124111__k15.lean` proves the monotone minimum is 15 while
+  `V_meta_124624__k14.lean` proves 14 with `notCount <= 1`, so NOT gates buy a gate there and the posted
+  (unrestricted) value can only be `<= 14`.
+- **Five posted `FanInTwo` units are cheaper than their `value_max` says.** A merged `notCount <= 1` proof is
+  itself a valid witness for the unrestricted class, so the posted value is at most that `k`:
+
+  | unit | `value_max` | merged `notCount <= 1` `k` | posted value is at most | cap needed is at most |
+  |---|---|---|---|---|
+  | `L-meta-125251` | 15 | 14 | 14 | 13 |
+  | `L-meta-125261` | 15 | 14 | 14 | 13 |
+  | `L-meta-125282` | 16 | 14 | 14 | 13 |
+  | `L-meta-125416` | 16 | 15 | 15 | 14 |
+  | `L-meta-125500` | 16 | 15 | 15 | 14 |
+
+  Three of them need `cap <= 13`, which is exactly the frontier of what the corpus certifies in that class, so these
+  are the cheapest positions in the whole pool after the `Monotone2` nine.
+- **The posted caps sit past the demonstrated band in their own class.** Every posted unit needs a certificate at
+  `cap = value_max - 1`, i.e. 13 to 26, against a corpus whose unrestricted-`FanInTwo` maximum is 13 and whose
+  monotone maximum is 17. The `Monotone2` pool (`cap` 17-23, cheapest table `10415329772` at `value_max` 18) is the
+  only part of the pool that is within a demonstrated band at all.
