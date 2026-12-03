@@ -118,6 +118,7 @@ class Cert:
             raise KeyError(ns)
         self.nn = parse_nn(body)
         self.pairs = parse_pairs(body, 'pairsG') or []
+        self.pool = parse_list(body, 'pool6G') or []
         self.stateB = parse_hex_table(body, 'stateB', 3)
         self.stateW = {k[0]: v for k, v in parse_nat_table(body, 'stateW', 1).items()}
         # the id width and the wire cap are per namespace: `stateWires` picks its own field width for the ids,

@@ -52,23 +52,35 @@ S_7 is 2-bit/cap 3, S_79 3-bit/cap 8, S_111 4-bit/cap 15, S_255 8-bit/cap 138.
 `S 3 0 = {0xaa, 0xcc, 0xf0}` is the root bank recovered from packed data alone, and 255 proper sublists failing
 the cut test is `proper_failG` — both are `decide +kernel` facts in the Lean file, reproduced independently.
 
-## Measured: the potential is load-bearing, the enumeration is not the hard part
+## The refutation predicate, measured piece by piece
 
 `nexthop.py FILE NAMESPACE [LEVEL [INDEX]]` implements the predecessor step (`next`: take a wire out of a bank,
-put its operand back, with the `kept` drop variants) and asks, for one listed state, whether every predecessor is
-in the table one level down. On `L_meta_10652`:
+put back what computed it, with the `kept` drop variants) and then asks, for one listed state, **why each
+predecessor is absent from the table one level down**. There are exactly three admissible answers in the
+framework, and the tool now classifies all three:
 
-| namespace | state | predecessors enumerated | absent from the table |
-|---|---|---|---|
-| `S_7` | `S 3 0` (the root bank) | 6 | **6** |
-| `S_79` | `S 6 0` | 10 | **8** |
+| why a predecessor is not listed | where it comes from |
+|---|---|
+| over the level's wire budget | `run_len`: a level-`s` bank has at most `s + 1` wires |
+| `scr` | the `value6` potential: six cells, a subadditive score, and `scoreCheck` shows the bank's total score is below the goal's, so it cannot compute it (`pool6G` holds the cell codes) |
+| `cutHitH` | a cut hint whose `checkCutByIdx` dispatches into `checkCutEntry dom <smaller cofactor> …` — the bank's restriction to a smaller domain is already refuted there |
 
-All six of S_7's are the four NOT-predecessors (`0x55 = NOT 0xaa`, `0x33 = NOT 0xcc`, `0x0f = NOT 0xf0`) and
-their two `kept` variants, so the enumeration is right and the table is empty at that level for another reason:
-the level-2 table in `S_7` holds **0** states. The search pruned them with `scr`, the `value6` potential — the
-same mechanism that makes the engine 4-16x cheaper than the plain frontier in
-`analysis/frontier-engine/README.md`. So the generator's next piece is the potential, and its validation is
-exact: with `scr` in place those predecessors must be pruned and the counts must match `NN`.
+Measured on `L_meta_10652`:
+
+| namespace | state | predecessors | listed | over budget | `scr` | cut hint | **unexplained** |
+|---|---|---|---|---|---|---|---|
+| `S_7` (8 cells, a leaf) | `S 3 0` | 6 | 0 | 3 | 3 | — | **0** |
+| `S_79` (32 cells) | `S 6 0` | 10 | 2 | 0 | 5 | — | 3 † |
+
+`S_7` is fully accounted for: its single 48-bit pool code is enough to empty the level-2 table, which is the
+potential doing exactly the work the plain frontier does with an order of magnitude more states.
+
+† The three left over in `S_79` are **identified but not yet re-implemented**: `CN 4 = 1` and `CN 5 = 4` mean the
+namespace installs cut hints, and its `checkCutByIdx` dispatches `hint &&& 255` into
+`checkCutEntry dom_7 roots_7 4` and `checkCutEntry dom_15 roots_15 5` — a bank is dead when its restriction to a
+smaller cofactor is already proved there. `checkCutEntry` itself calls `runChoices dSub rootsSub p k`, a pool
+builder inside the framework, so porting the hint is one more piece before those three can be confirmed rather
+than attributed.
 
 ## The next milestones
 

@@ -29,6 +29,37 @@ decode = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(decode)
 
 
+def value6(a, b, c, d, e, f):
+    """The framework's subadditive potential on six booleans (`value6`): subadditive under AND and OR."""
+    x = int(b) + int(c)
+    y = int(not e) + int(not f)
+    if a:
+        return y if d else max(x, max(y, x + y - 1))
+    return 0 if d else x
+
+
+def eval6(cells, v):
+    """`eval6 a b c d e f v`: the potential read off the six cells of the wire."""
+    return value6(*[(v >> k) & 1 for k in cells])
+
+
+def score_check(d, y, s, bank, code):
+    """`scoreCheck`: this six-cell code proves the bank's total score is below the goal's, so it cannot compute it."""
+    cells = [(code >> (8 * i)) & 255 for i in range(6)]
+    if not all((d >> k) & 1 for k in cells):
+        return False
+    if len(bank) != s + 1:
+        return False
+    return sum(eval6(cells, w) for w in bank) < eval6(cells, y)
+
+
+def scr(d, y, s, pool, bank):
+    """`scr`: some code in the pool kills this bank."""
+    if len(bank) != s + 1:
+        return False
+    return any(score_check(d, y, s, bank, code) for code in pool)
+
+
 def universe(d):
     return d
 
@@ -89,26 +120,30 @@ def predecessors(d, bank):
                             yield rest, [w & d for w in nb]
 
 
-def check(c, s, j):
-    d = c.dom
+def check(c, s, j, pool=None):
+    """Every predecessor of a listed state must be either listed itself, or refuted by the framework's own rules."""
+    d, y = c.dom, c.goal
     bank = c.state(s, j)
     prev = {frozenset(c.state(s - 1, k)) for k in range(c.nn.get(s - 1, 0))}
-    print(f'  state S {s} {j}: {len(bank)} wires; level-{s - 1} table holds {len(prev)} state(s)')
-    ok, missing = True, []
-    n = 0
-    for rest, nb in predecessors(d, bank):
-        n += 1
+    pool = pool if pool is not None else (c.pool or [])
+    print(f'  state S {s} {j}: {len(bank)} wires; level-{s - 1} table holds {len(prev)} state(s); '
+          f'pool {len(pool)} code(s)')
+    tally = {'listed': 0, 'over budget': 0, 'scr': 0, 'unexplained': 0}
+    missing = []
+    for _rest, nb in predecessors(d, bank):
         if frozenset(nb) in prev:
-            continue
-        # not listed: the search could still have pruned it — a constant wire is excluded by RunD itself,
-        # anything else has to be explained by the potential (`scr`) or a cut hint (`cutHitH`)
-        missing.append(nb)
-    print(f'  {n} predecessor(s) enumerated, {len(missing)} not in the level-{s - 1} table')
+            tally['listed'] += 1
+        elif len(nb) > s:
+            tally['over budget'] += 1
+        elif scr(d, y, s - 1, pool, nb):
+            tally['scr'] += 1
+        else:
+            tally['unexplained'] += 1
+            missing.append(nb)
+    print('  ' + ', '.join(f'{k}: {v}' for k, v in tally.items()))
     for nb in missing[:6]:
-        print('    not listed: ' + ', '.join(hex(w) for w in nb))
-    if missing:
-        ok = False
-    return ok
+        print('    not accounted for: ' + ', '.join(hex(w) for w in nb))
+    return tally['unexplained'] == 0
 
 
 def main(argv):
