@@ -52,6 +52,24 @@ S_7 is 2-bit/cap 3, S_79 3-bit/cap 8, S_111 4-bit/cap 15, S_255 8-bit/cap 138.
 `S 3 0 = {0xaa, 0xcc, 0xf0}` is the root bank recovered from packed data alone, and 255 proper sublists failing
 the cut test is `proper_failG` — both are `decide +kernel` facts in the Lean file, reproduced independently.
 
+## Measured: the potential is load-bearing, the enumeration is not the hard part
+
+`nexthop.py FILE NAMESPACE [LEVEL [INDEX]]` implements the predecessor step (`next`: take a wire out of a bank,
+put its operand back, with the `kept` drop variants) and asks, for one listed state, whether every predecessor is
+in the table one level down. On `L_meta_10652`:
+
+| namespace | state | predecessors enumerated | absent from the table |
+|---|---|---|---|
+| `S_7` | `S 3 0` (the root bank) | 6 | **6** |
+| `S_79` | `S 6 0` | 10 | **8** |
+
+All six of S_7's are the four NOT-predecessors (`0x55 = NOT 0xaa`, `0x33 = NOT 0xcc`, `0x0f = NOT 0xf0`) and
+their two `kept` variants, so the enumeration is right and the table is empty at that level for another reason:
+the level-2 table in `S_7` holds **0** states. The search pruned them with `scr`, the `value6` potential — the
+same mechanism that makes the engine 4-16x cheaper than the plain frontier in
+`analysis/frontier-engine/README.md`. So the generator's next piece is the potential, and its validation is
+exact: with `scr` in place those predecessors must be pruned and the counts must match `NN`.
+
 ## The next milestones
 
 1. **The refutation search** (`bar`'s data): given `(dom, goal, roots, cap, pairs)`, produce the state lists such
