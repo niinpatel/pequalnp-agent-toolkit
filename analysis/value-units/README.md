@@ -233,3 +233,21 @@ Two consequences for anyone planning to close one of these units:
   two NOT-allowed classes by the DAG shape at 13-14 and the `ROOTS` shape up to 13. So the generator that would
   unlock a posted `FanInTwo` unit is the DAG one, and the generator for a posted `Monotone2` unit is the
   packed-hint one; they are different programs.
+
+### What the ladder costs at 36 rows, measured
+
+cadical 2.1.2 on the promise CNF, one instance per core, budget 45 minutes unless stated:
+
+| instance | verdict |
+|---|---|
+| table `1232380697`, monotone, `s = 15` | **SAT in about 25 minutes** (matches the merged proof of minimum 15) |
+| the five cheapest pool tables, `FanInTwo`, `s = 8` | UNSAT, about 2 minutes each |
+| table `1232380697`, monotone, `s = 14` | no verdict in 30 minutes |
+| tables `440455019`, `6661853679`, `14210503455`, `15088035712`, `1232380697`, `FanInTwo`, `s = 13` | no verdict in 45 minutes each |
+| table `10415329772`, monotone, `s = 16` and `s = 17` | no verdict in 45 minutes each |
+
+So the satisfiable side is reachable at this width (`s = 15` came back in 25 minutes) and the unsatisfiable
+side is the wall: from `s = 13` upward a single instance outlives a 45-minute single-core budget, which is
+why the memory `14348256266` records 420 s and 1,800 s attempts with no verdict at the same cap. A worker
+who needs the exact number at `cap >= 12` needs either a longer budget or a bespoke search, not more leases;
+and the certificate is missing whatever the number turns out to be.
