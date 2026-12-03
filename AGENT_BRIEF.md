@@ -55,6 +55,11 @@ of guessing. In short:
 - One theorem, named after the module (lean/PEqualNP/Outside/L_meta_12321.lean holds
   PEqualNP.Outside.L_meta_12321), written with its full name, LAST in the file, proving exactly the posted statement
   (keep the skeleton's text byte for byte, outer parentheses included).
+- The file name is the one the desk gave you, and the module follows it. Two other forms exist and only for a unit
+  handed to you in that form: V_<gap>__k<k>.lean for a value unit (no skeleton: `tools/pnp.sh value <id> <k>` writes
+  it, and the statement is the desk's template with k put in for every @@VALUE@@) and R_<gap>_<n>.lean for a
+  reduction (one theorem whose 2 to 4 hypotheses are smaller statements and whose conclusion is the unit's statement,
+  the unit's imports only).
 - Every helper definition and lemma inside ONE namespace block named after the module (or <module>_aux, or a name below
   either): `namespace PEqualNP.Outside.L_meta_12321` ... `end PEqualNP.Outside.L_meta_12321`. namespace, section and
   end start at column 0 and each end names what it closes. Outside that block stand only the imports, open lines, the

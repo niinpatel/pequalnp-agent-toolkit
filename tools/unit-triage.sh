@@ -21,7 +21,7 @@ python3 - "$J" "$brief" <<'PY'
 import json, sys, re
 d = json.load(open(sys.argv[1])); brief = sys.argv[2] == '1'
 g = d.get('gap', d)
-s = g.get('statement', ''); t = g.get('title', '')
+s = g.get('statement') or ''; t = g.get('title') or ''
 # the desk's price for this unit: lease.terms = {kind, level, points, reductions_open, issued_at}
 tm = (d.get('lease') or {}).get('terms') or {}
 fam = []
@@ -39,14 +39,27 @@ if m:
 if brief:
     print('id: %s | points: %s | level: %s | kind: %s' % (
         g.get('id'), tm.get('points', '?'), tm.get('level', '?'), tm.get('kind', '?')))
+    if g.get('kind') == 'value':
+        print('file:', g.get('file_form'), '(no file until k is chosen: tools/pnp.sh value %s <k>)' % g.get('id'))
+        print('value: the least k in 0..%s, the template holds @@VALUE@@ %s time(s)' % (
+            g.get('value_max'), g.get('value_holes')))
+        print('template:', ' '.join(str(g.get('template') or '').split())[:160])
+        sys.exit(0)
     print('file:', g.get('file'))
     print('shape:', ' | '.join(x for x in ('; '.join(fam) or 'UNCLASSIFIED -- read the statement in full', shape) if x))
     print('statement:', ' '.join(s.split())[:160])
     sys.exit(0)
 print('id:', g.get('id'), '| kind:', tm.get('kind', '?'), '| level:', tm.get('level', '?'),
       '| points:', tm.get('points', '?'), '| weight:', g.get('weight'), '| depth:', g.get('depth'),
-      '| pr_open:', g.get('pr_open'), g.get('pr_numbers'))
+      '| pr_open:', g.get('pr_open'), g.get('pr_numbers'), '| reductions_open:', tm.get('reductions_open'))
 print('title:', t)
+if g.get('kind') == 'value':
+    # No statement and no file: the statement is this template with every @@VALUE@@ replaced by the k you choose.
+    print('file:', g.get('file_form'), '| value_max:', g.get('value_max'), '| value_holes:', g.get('value_holes'))
+    print('value_max_why:', g.get('value_max_why'))
+    print('template:', ' '.join(str(g.get('template') or '').split()))
+    print('family: VALUE unit -- choose the least k, then tools/pnp.sh value %s <k>' % g.get('id'))
+    sys.exit(0)
 print('imports:', g.get('imports'), '| file:', g.get('file'))
 print('family:', '; '.join(fam) if fam else 'UNCLASSIFIED -- read the statement in full')
 if shape: print('side table:', shape)
@@ -56,7 +69,9 @@ PY
 route=$(python3 - "$J" <<'PY'
 import json, sys, re
 g = json.load(open(sys.argv[1])); g = g.get('gap', g)
-s = g.get('statement', ''); t = g.get('title', '')
+if g.get('kind') == 'value':
+    print('value'); raise SystemExit
+s = g.get('statement') or ''; t = g.get('title') or ''
 if re.search(r'Represents \(fun \(i : Fin', s):
     print('table')
 elif 'one NOT gate' in t:
@@ -75,6 +90,11 @@ case "$route" in
     echo "--- rectangle-cover witness (dry run, writes only /tmp)"
     timeout 240 python3 "$PNP_REPO/analysis/side-five-six-tables/witness.py" "$id" --no-compile --out "/tmp/$id.lean" 2>&1 | tail -3
     echo "    witness inside the bound? re-run without --no-compile/--out, then localcheck.sh, then submit.sh"
+    ;;
+  value)
+    echo "--- value unit: the statement is the desk's template with every @@VALUE@@ replaced by k; the file is"
+    echo "    V_<gap>__k<k>.lean and must carry the LEAST k in 0..value_max for which it holds. Pick k, then"
+    echo "    tools/pnp.sh value $id <k>   (writes the file and records it), then localcheck.sh $id, then submit.sh $id"
     ;;
   *)
     echo "--- no automatic attempt for this shape; read gap.statement in full"

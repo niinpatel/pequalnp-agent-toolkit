@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # lease.sh [pnp.sh next options]: take one step from the desk (serialised), build the project modules it
 # imports, list it for the beat loop, and print the gap id on the last line (or NONE).
-#   options are tools/pnp.sh next's: --level, --kind, --another, --hard, --proof-of <id>, --unit <id>.
+#   options are tools/pnp.sh next's: --level <warmup|solid|hard|open>, --kind <prove|refute|search|cut|value>,
+#   --another, --hard, --proof-of <id>, --unit <id>. The desk can hand a VALUE unit whatever the ask (pnp.sh asks
+#   with &value=1): it has no file until `tools/pnp.sh value <id> <k>` chooses k, and this script says so.
 #   Before a fresh lease with no other lease in active.txt, it brings the clone up to upstream main
 #   (tools/refresh-clone.sh), so the step's imports, the desk client and the checker are current; if that
 #   fails it leases nothing (set LEASE_NO_REFRESH=1 to skip the refresh on purpose).
@@ -52,6 +54,16 @@ print(" ".join(str(t.get(k, "-")) for k in ("kind", "level", "points")))' ".pnp/
 [ -n "${terms:-}" ] || terms="? ? ?"
 echo "LEASE PRICE: $id $terms"
 echo "$(date -u +%FT%TZ) LEASE $id $* | $terms" >> "$P/actions.log"
+# A VALUE unit is the one kind whose file is not written when it is leased (join.txt Kinds): its statement is the
+# desk's template with @@VALUE@@ replaced by a k you choose, and tools/pnp.sh value <id> <k> writes the file. Say so
+# here, because the skeleton a worker expects is missing.
+vfig="$(python3 -I -c 'import json,sys
+g=(json.load(open(sys.argv[1])).get("gap") or {})
+print(" ".join([str(g.get("value_max")), str(g.get("value_holes"))]) if g.get("kind") == "value" and not g.get("file") else "")' ".pnp/$id.json" 2>/dev/null)"
+if [ -n "${vfig:-}" ]; then
+  echo "VALUE UNIT: no file yet (least k from 0 to $(echo "$vfig" | cut -d' ' -f1), $(echo "$vfig" | cut -d' ' -f2) hole(s) in the template)."
+  echo "  unit-triage.sh $id prints the template; then: tools/pnp.sh value $id <k>, localcheck.sh $id, submit.sh $id"
+fi
 # Build the project modules the step may import (serialised with every other build here).
 mods="$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(" ".join(m for m in d["gap"].get("imports") or [] if m.startswith("PEqualNP")))' ".pnp/$id.json")"
 if [ "$proof" = 0 ] && [ -n "$mods" ]; then
