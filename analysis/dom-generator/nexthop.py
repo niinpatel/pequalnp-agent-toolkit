@@ -89,61 +89,97 @@ def avail(d, bank, w):
 def predecessors(d, bank):
     """Every level-(s-1) bank this bank could have come from: pick a wire, put back what computed it.
 
-    Yields (bank_without_the_gate_result, new_bank) pairs: the `kept` variants drop zero, one or both operands,
-    which is what lets a bank stay within the level's wire budget.
+    Transcribed from `nextD_cov`/`nextD_decor`, which matters in two places that a looser reading gets wrong:
+
+      * the base list is `ra.erase db` with `ra = dws.erase da`, so an operand is *removed* from the base and
+        added back only by the `kept` variants. Carrying `rest` as the base instead duplicates `a` and `b`,
+        which inflates a bank's length - and length is what `coversP` and `run_len` test against `s + 1`, so a
+        duplicated bank is neither the bank the framework would have built nor a legal one.
+      * the new wire must not already be a wire of the successor (`!(dws.any fun x => x.1 == w)`).
+
+    Yields (the level-(s-1) bank this came from, the predecessor bank).
     """
     seen = set()
     bank = list(dict.fromkeys(w & d for w in bank))
+
+    def out(nb):
+        key = frozenset(nb)
+        if key in seen:
+            return None
+        seen.add(key)
+        return [w & d for w in nb]
+
     for i, u in enumerate(bank):
-        rest = bank[:i] + bank[i + 1:]
-        # NOT: u = neg v, put v back
+        ra = bank[:i] + bank[i + 1:]
+        # NOT: u = neg v, put v back (and optionally keep u as well)
         v = neg(d, u)
-        for keep in (False, True):
-            nb = ([v] if not keep else [v, u]) + rest
-            key = frozenset(nb)
-            if not const(d, v) and key not in seen:
-                seen.add(key)
-                yield rest, [w & d for w in nb]
-        # AND/OR: u = a op b with a, b in the smaller bank
-        for j, a in enumerate(rest):
-            for b in rest[j:]:
+        if not const(d, v) and v not in bank:
+            for nb in ([v] + ra, [v, u] + ra):
+                got = out(nb)
+                if got is not None:
+                    yield ra, got
+        # AND/OR: u = a op b with a, b in the smaller bank, a <= b
+        for ai, a in enumerate(ra):
+            rb = ra[:ai] + ra[ai + 1:]
+            for b in rb:
+                if a > b:
+                    continue
+                bi = rb.index(b)
+                r = rb[:bi] + rb[bi + 1:]
                 for op in (conj, disj):
-                    if op(d, a, b) != u:
+                    w = op(d, a, b)
+                    if w == 0 or w == d or w in bank:
                         continue
-                    for drop_a in (False, True):
-                        for drop_b in (False, True):
-                            nb = ([a] if not drop_a else []) + ([b] if not drop_b else []) + rest
-                            key = frozenset(nb)
-                            if key in seen:
-                                continue
-                            seen.add(key)
-                            yield rest, [w & d for w in nb]
+                    for nb in ([w] + r, [w, a] + r, [w, b] + r, [w, a, b] + r):
+                        got = out(nb)
+                        if got is not None:
+                            yield ra, got
 
 
-def check(c, s, j, pool=None):
-    """Every predecessor of a listed state must be either listed itself, or refuted by the framework's own rules."""
+def check(c, s, j, pool=None, hints=None):
+    """Every predecessor of a listed state must be either listed itself, or refuted by the framework's own rules.
+
+    With `hints` (a `cuthint.Hints`), all three admissible reasons are checked, on the canonical form `bar`
+    uses; without it only the potential, which is what `nexthop.py` could do on its own.
+    """
     d, y = c.dom, c.goal
     bank = c.state(s, j)
     prev = {frozenset(c.state(s - 1, k)) for k in range(c.nn.get(s - 1, 0))}
     pool = pool if pool is not None else (c.pool or [])
     print(f'  state S {s} {j}: {len(bank)} wires; level-{s - 1} table holds {len(prev)} state(s); '
           f'pool {len(pool)} code(s)')
-    tally = {'listed': 0, 'over budget': 0, 'scr': 0, 'unexplained': 0}
+    tally = {'listed': 0, 'over budget': 0, 'no cover': 0, 'scr': 0, 'cut hint': 0, 'foundH': 0, 'unexplained': 0}
     missing = []
     for _rest, nb in predecessors(d, bank):
         if frozenset(nb) in prev:
             tally['listed'] += 1
         elif len(nb) > s:
             tally['over budget'] += 1
-        elif scr(d, y, s - 1, pool, nb):
-            tally['scr'] += 1
         else:
-            tally['unexplained'] += 1
-            missing.append(nb)
+            why = (hints.dead(s - 1, nb, scr) if hints is not None
+                   else ('scr' if scr(d, y, s - 1, pool, nb) else None))
+            if why is None:
+                tally['unexplained'] += 1
+                missing.append(nb)
+            else:
+                tally[why] += 1
     print('  ' + ', '.join(f'{k}: {v}' for k, v in tally.items()))
     for nb in missing[:6]:
         print('    not accounted for: ' + ', '.join(hex(w) for w in nb))
     return tally['unexplained'] == 0
+
+
+def check_all(c, hints=None):
+    """Every state of every level, not just the deepest: the whole `checked` obligation that `bar` discharges."""
+    bad, total = [], 0
+    for s in sorted(c.nn):
+        for j in range(c.nn[s]):
+            total += 1
+            if not check(c, s, j, hints=hints):
+                bad.append((s, j))
+    print(f'  {total - len(bad)}/{total} states fully accounted for'
+          + ('' if not bad else f'; unaccounted: {bad[:8]}'))
+    return not bad
 
 
 def main(argv):
