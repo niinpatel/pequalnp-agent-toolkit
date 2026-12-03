@@ -79,9 +79,9 @@ The leaf states: for a `Monotone2` circuit that `ReadsBack 26`, has no AND–AND
 `≤ 2`, with `gateAt C (C.size - 1).op = and`: then `63 ≤ C.size`.
 
 Counts over `lean/PEqualNP/Outside/` at that state (96,172 files): 310 use `singerLines3`, 294 conclude
-`(63 : ℕ) ≤`, 146 conclude `(64 : ℕ) ≤`. Of the 112 files carrying this leaf's distinctive last-gate hypothesis
-`gateAt C (C.size - 1).op = and`, exactly one is a proved unit — the leaf itself. So **no merged proof takes a
-superset of these hypotheses**.
+`(63 : ℕ) ≤`, 146 conclude `(64 : ℕ) ≤`. Of the 111 merged files carrying this leaf's distinctive last-gate
+hypothesis `gateAt C (C.size - 1).op = and`, **none is an `L_` unit** — the only `L_` file with that hypothesis is
+the leaf's own open skeleton. So no merged proof takes a superset of these hypotheses.
 
 What is merged for the leaf are checked cuts, not the leaf: `R_meta_17675_1` (328 lines), `_2` (146), `_3` (47)
 and `_65` (11). The short one is the useful map: it splits on `x6 < 50` versus `x6 ≥ 50` and is pure case
