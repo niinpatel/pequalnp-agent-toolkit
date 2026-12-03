@@ -81,6 +81,15 @@ state/<id>, ok/<id>, cache/gaps.json (the shared desk list, with gaps.meta.json 
 BEAT-WITHDRAWN, BEAT-EXPIRED, BEAT-OK, STOPPED), beat.log, beatloop.stopped (set when the last renewal loop ended). Locks (all flock, released automatically when a process
 dies; leftover lock files are harmless): desk.lock, build.lock, submit.lock, cache/gaps.lock (deskjson.py), scratch/t2/send.lock, scratch/t2/desk.lock.
 
+**A far-behind clone fetches silently, and killing the fetch starts it over.** GitHub builds the pack on its
+side before it streams, so a days-old clone shows no pack bytes and no progress for minutes while the connection
+only carries keepalives. Measured 2026-12-03: a 3-day, 25,970-commit gap sat silent ~12 min, then delivered a
+586 MB packfile and fast-forwarded 41,458 files (~16 min in all); three killed attempts before that burned
+~17 min and fetched nothing, because each restart throws the server's work away. `GIT_TRACE_PACKET=1 git fetch
+upstream main` tells the two cases apart: `fetch< packfile` followed by one empty channel-1 message every 5 s is a
+pack being built, not a hang. For a clone days behind, raise `PNP_FETCH_TIMEOUT` (refresh-clone.sh, e.g. 2400) and
+wait; reserve a kill for a connection that is silent with no `packfile` line at all.
+
 ## 5. One step, end to end
 0. Make sure lease renewal runs (a lease dies 20 min after its last renewal):
    `ps -eo pid,args | grep -E '^ *[0-9]+ bash [^ ]*beatloop.sh'` or start it:
@@ -167,6 +176,10 @@ Logs sit next to each job (send.log, run.log, loop.log).
 - Disk: the clone plus Mathlib's prebuilt cache is 8-13 GB - keep it on the data disk ($PNP_DATA). The system disk
   carries the toolchain (~3 GB for Lean) and the OS, so keep scratch off it: write SAT CNFs, probe output and
   generated files under `$PNP_RUN`, never `/tmp`, and delete them when a run ends.
+- On a cloud host `/` fills with **logs and caches, not code**: measured 2026-12-03 on a 9.7 GB `/`, the GCE ops
+  agent's local log buffer was 352 MB, `syslog` 216 MB, the `uv` cache 778 MB (cleared with `uv cache clean`), apt
+  and journal 100 MB. Truncating the two logs, clearing both caches and vacuuming the journal took free space from
+  1.7 GB to 2.7 GB without touching the Lean toolchain - do that before blaming the clone for a full disk.
 - Measure your own host before sizing anything: `df -h / $PNP_DATA; nproc; free -g`, and `$PNP_TOOLS/timed.py <cmd>`
   for one command's wall time and peak RSS.
 - Preflight before a long session, in this order (each item has cost a run already):

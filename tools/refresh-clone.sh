@@ -30,6 +30,12 @@ stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 # The fetch is the only step whose time depends on how far behind the clone is: a clone a few days old can be
 # thousands of commits behind, and a fixed 180 s converted that into "nothing changed" on every lease until
 # someone noticed. PNP_FETCH_TIMEOUT is the budget; a routine catch-up still finishes in seconds.
+# A large catch-up is silent, not stalled: GitHub builds the pack on its side before streaming it, so the client
+# sees keepalives only (GIT_TRACE_PACKET=1 shows `fetch< ACK`, `fetch< ready`, `fetch< packfile`, then one empty
+# channel-1 message every 5 s) and .git/objects/pack gains no tmp_pack. Measured 2026-12-03: a 3-day,
+# 25,970-commit gap stayed silent ~12 min, then delivered a 586 MB packfile and fast-forwarded 41,458 files
+# (~16 min in all). Killing the fetch discards the server's work and starts it over - three killed attempts
+# burned ~17 min and fetched nothing - so for a clone that is days behind raise the budget and wait.
 timeout "${PNP_FETCH_TIMEOUT:-900}" git fetch -q upstream main || {
   echo "refresh: git fetch upstream main failed (budget ${PNP_FETCH_TIMEOUT:-900}s; raise PNP_FETCH_TIMEOUT if the clone is far behind); nothing changed" >&2; exit 1; }
 old="$(git rev-parse HEAD)"; new="$(git rev-parse upstream/main)"
