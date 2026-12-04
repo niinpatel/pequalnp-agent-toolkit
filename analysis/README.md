@@ -53,4 +53,5 @@ true for anyone repeating the work, on any host.
 | `promise-bars/` | the promise-bar units: rectangle-cover measurements and why a refutation needs a construction plus a correctness proof |
 | `witness-cuts/` | witness decoding and Lean emission for the small multi-parity shapes, including the 15-gate cover analysis |
 | `two-output-circuits/` | one circuit answering two functions: the `L-meta`/`L-clb` produce-and-rule-out pairs, the measured common-factor cost of the `K5` three-colourability pair (25 gates verified, 22 posted), and why the rule-out twin is the expensive half |
+| `uniform-template/` | width-two uniform templates: the delay-line shape behind the merged eleven rules, the round-count arithmetic that fixes `d = 4, L = 11`, and why a list of ten or fewer needs a non-delay-line orbit |
 | `one-not-gate-family/` | the one-NOT family: set reduction to a difference atom, `notgate_sat.py`, and why the refute twins need a structural lemma |
