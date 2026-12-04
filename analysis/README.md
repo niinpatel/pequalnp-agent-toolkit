@@ -48,6 +48,7 @@ true for anyone repeating the work, on any host.
 | `value-units/` | hole-form value units: the size ladder, witness decoding from solver models, the LRAT certificate route and its measured byte sizes against the file limit, and `domladder.py`, the bound the merged sliced-domain engine reaches per cofactor (max 12 at 64 cells) |
 | `side-five-tables/`, `side-five-six-tables/` | one-hot `Represents` families: SAT search and Lean witness emission, and the rectangle-cover cost model with shared unions |
 | `crown-family/`, `cover-tables/` | cover/rectangle families: the verified 45-gate construction, the grid-family floor, and the rectangle-cover search for the wide table units |
+| `synthesis-6input/` | six-input witness units (`HasCircuitSize 6 f s`): the one-hot gate CNF, the polarity trap that yields a false witness, the measured `s = 11` solver wall, and the structure probes that cost seconds |
 | `plane-incidence/` | the plane-incidence family: the `flags + lines − 1` count (`27` for Fano, `64` for order 3, `125` for order 4) and what it settles about bounds one gate below it |
 | `promise-bars/` | the promise-bar units: rectangle-cover measurements and why a refutation needs a construction plus a correctness proof |
 | `witness-cuts/` | witness decoding and Lean emission for the small multi-parity shapes, including the 15-gate cover analysis |
