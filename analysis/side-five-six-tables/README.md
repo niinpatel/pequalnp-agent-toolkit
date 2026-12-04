@@ -154,3 +154,35 @@ What is settled tonight:
   A bipartite analogue of `ForestBound.claimQ` (or a reduction that turns a 5x5 table into the
   simple-graph setting) is what a worker needs to instantiate L104 here; nothing in
   `MetaComplexity/Helpers` mentions bipartite graphs (grep for `Bipartite` finds nothing).
+
+## 6. The cover model is not the whole story: mixed row-and-column ORs
+
+Table `2845780865` (6x6, 16 ones, the table of `L-meta-133912`) measures the gap:
+
+| quantity | gates |
+|---|---|
+| best rectangle cover, exact DP with sharing (`witness.py`) | 18 |
+| monotone minimum, proved both ways in `V_meta_124149__k16` | **16** |
+| the unit `L-meta-133912` asks for, at most one NOT | 14 |
+
+So a 16-gate monotone circuit exists that no rectangle cover of this table matches. The merged
+witness shows why: it uses gates that OR a **row** literal with a **column** literal (`l 1 or r 0`,
+`l 4 or r 1`, `l 3 or r 3`, ...), which is cheap on the one-hot inputs — `oneEach u v` makes
+`l_a or r_b` false on exactly one of the 36 inputs — and is not a rectangle of ones at all. A cover
+of ones can never produce such a gate, so the DP's 18 is not a lower bound on the monotone minimum,
+and the 16 is not reachable by `witness.py`.
+
+Two consequences for this lane:
+
+- a unit whose budget is one or two gates under the best cover cost is **not** out of reach; it needs
+  a circuit with mixed ORs, so `witness.py` alone will report "nothing within budget" while a
+  circuit may exist. Of 61 offerable `Represents` units surveyed on 2026-12-04, the closest
+  under-shoots are `L-meta-135846` (12 ones, budget 14, exact cover 15), `L-meta-133969` (budget
+  13, cover 15) and the budget-14/cover-17 group;
+- the plain one-hot CNF is not the tool for the last two gates. A pairwise operand encoding of
+  `12 inputs, 36 rows` is 1496 variables and 1.1M clauses, and cadical reports `c` `UNKNOWN` on it
+  after 40-45 minutes at each of 13, 14, 15 and 16 gates — including the `16` instance, which is
+  satisfiable by the merged witness. Use the structure (mixed ORs, sharing) rather than brute force.
+
+Both numbers are reproducible: `witness.py L-meta-133912 --no-compile` prints `best cover (18
+gates)`, and `V_meta_124149__k16` carries the 16-gate circuit and the 16 lower bound.
