@@ -51,10 +51,14 @@ agree, and `K2` and `K4` cannot be told apart). At `L = 10` that rules out `p | 
 to six except five, so a ten-rule template needs an orbit of period at least seven.
 
 The order (`lt`) is the only rule that tells vertices apart, and it is the natural way to lengthen the orbit
-per rule, as the record of the unit suggests. A search over 7- to 10-rule lists with the four complete graphs
-and all 75 graphs as the test (hill climbing on single-rule replacements, several seeds) found no template;
-the delay-line shape above explains why that search had to fail and says the period, not the rule count, is
-the thing to aim at.
+per rule, as the record of the unit suggests. A search over 7- to 10-rule lists with all 75 graphs as the test (hill climbing on single-rule
+replacements, several seeds, about an hour of CPU on six cores) found no template, and the way it failed is
+the measurement worth keeping: six of the best lists score 74 of 75 and **five of those six are wrong only on
+`K4`** (the sixth is wrong only on `K1`, `K2`, `K3`). "Accept everything" is a 74/75 optimum, so a search
+that maximises the number of right graphs parks on it; the target is a single list whose orbit reaches the
+other phase on `K4` alone. That is why the period, not the rule count, is the thing to aim at: with
+`d = 4` the phase condition is `L` odd with `L mod 8` in `1..4`, i.e. `L = 9` or `11`, and `L = 9`
+would need the three base rules, the four carriers and the two projections in nine rules.
 
 ## 4. Usage
 
